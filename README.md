@@ -18,4 +18,4 @@ the [Code of Conduct](CODE_OF_CONDUCT.md) and [Security Policy](SECURITY.md).
 
 ## License
 
-The project license has not yet been selected. See [LICENSE](LICENSE).
+The repository's original code and associated documentation are licensed under the [MIT License](LICENSE), unless otherwise noted. Third-party materials remain subject to their respective licenses.
