@@ -1,15 +1,21 @@
-# cloud-builders-hub
+# Cloud Builders Hub
 
 Open-source cloud engineering projects, hands-on labs, technical experiments, and educational resources built by students, for students.
 
+## About
+
+Cloud Builders Hub is a student-led learning initiative focused on solving real engineering problems through practical cloud projects, reproducible experiments, and shared knowledge, with an emphasis on AWS.
+
+The repository is in its initial setup phase. Some directories are reserved for planned projects and do not yet contain runnable material.
+
 ## Explore
 
-- [Projects](projects/README.md)
-- [Labs](labs/README.md)
-- [Articles](articles/README.md)
-- [Events](events/README.md)
-- [Resources](resources/)
-- [Documentation](docs/roadmap.md)
+- [Projects](projects/README.md) — evolving applications and learning projects.
+- [Labs](labs/README.md) — focused, reproducible technical experiments.
+- [Articles](articles/README.md) — publications and supporting materials.
+- [Events](events/README.md) — learning materials for community sessions.
+- [Resources](resources/) — guides, learning paths, and references.
+- [Documentation and roadmap](docs/roadmap.md) — public project planning.
 
 ## Contributing
 
