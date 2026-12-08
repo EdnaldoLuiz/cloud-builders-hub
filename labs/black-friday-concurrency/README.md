@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap, DynamoDB Local integration and persistence validated locally; naive purchase strategy implemented, validation pending.
+Status: In progress — Spring Boot bootstrap, DynamoDB Local integration, persistence and naive sequential purchase behavior validated locally; controlled experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -230,7 +230,15 @@ With DynamoDB Local running and the tables prepared, execute:
 RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
-Four new integration tests exercise a successful purchase, exhausted stock, a missing product and two sequential purchases of the last unit. They use isolated synthetic product IDs and remove their own products and orders. Expected total: 13 tests, no failures, errors or skips. Execution is pending. These sequential tests do not establish concurrency correctness; the race is a hypothesis to reproduce in the controlled experiments.
+Four new integration tests exercise a successful purchase, exhausted stock, a missing product and two sequential purchases of the last unit. They use isolated synthetic product IDs and remove their own products and orders. Expected total: 13 tests, no failures, errors or skips. This result was confirmed by the local Surefire reports supplied by the maintainer on 2026-12-08.
+
+#### Naive purchase validation
+
+- Tested implementation: [`ba3bbb5`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/ba3bbb57b026e8a06fd50702d08b561cc68d6640).
+- Environment: previously prepared local Java 25 / DynamoDB Local lab.
+- Surefire reports: application context (1), DynamoDB Local integration (1), product repository (4), order repository (3), naive purchase strategy (4). Total: 13 tests, 0 failures, 0 errors, 0 skipped.
+- Evidence: maintainer-supplied Surefire summaries. The final Maven build status was not included in this excerpt; rejection of unsupported strategy configuration was not independently exercised.
+ These sequential tests do not establish concurrency correctness; the race is a hypothesis to reproduce in the controlled experiments.
 
 No HTTP endpoints, UI, additional strategies or managed AWS resources are introduced by this milestone.
 
