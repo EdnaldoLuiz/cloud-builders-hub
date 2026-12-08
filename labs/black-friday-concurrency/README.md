@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: Planned — design agreed; implementation and validation pending.
+Status: In progress — Spring Boot bootstrap validated locally; experiment implementation and validation pending.
 
 ## Problem and learning objective
 
@@ -65,11 +65,11 @@ The static page displays product, stock, purchase outcome and confirmed orders. 
 
 ### Technology and configuration
 
-- Java 25 LTS (Amazon Corretto), Spring Boot 4.0.10 (agreed baseline; verify availability and compatibility at implementation), Maven Wrapper.
-- AWS SDK for Java v2 with BOM and direct DynamoDbClient, not JPA or a third-party abstraction.
+- Java 25 LTS (Amazon Corretto), Spring Boot 4.0.10, Maven 3.9.11 via Maven Wrapper 3.3.4 (only-script).
+- AWS SDK for Java v2 (BOM 2.59.16) and direct DynamoDbClient, not JPA or a third-party abstraction.
 - Spring MVC, validation and essential JUnit integration/concurrency tests.
 - Docker Compose and DynamoDB Local. Java concurrency utilities and HTTP client; k6 only if justified.
-- Pin exact SDK, Maven and container versions during implementation. No Terraform or CloudWatch setup initially.
+- SDK and Maven versions are pinned; the DynamoDB Local container version will be pinned when introduced. No Terraform or CloudWatch setup initially.
 
 Two independent startup settings:
 
@@ -100,7 +100,37 @@ See the [experiment plan](experiments/README.md). All results remain pending. Re
 
 ## Setup, costs and cleanup
 
-Runnable instructions are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
+### Bootstrap (step 5.1)
+
+The initial application contains only the Spring Boot entry point and a context smoke test. The DynamoDB dependency is declared, but no client, database profiles, tables, API endpoints or purchase strategies are implemented. No AWS account or Docker is needed for this milestone.
+
+Prerequisites: Amazon Corretto 25 (or another Java 25 JDK), and network access to Maven Central on the first build. The Maven Wrapper downloads Maven 3.9.11 if needed. Its scripts are from [Apache Maven Wrapper 3.3.4](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4), with license and notice included under `.mvn/wrapper/`.
+
+From the repository root (Linux/macOS):
+
+```bash
+cd labs/black-friday-concurrency
+java -version
+./mvnw --version
+./mvnw clean verify
+./mvnw spring-boot:run
+```
+
+On Windows, use `mvnw.cmd` instead of `./mvnw`. Expected: the context test passes, the executable JAR is built, and the embedded server starts on port 8080. No endpoint exists yet; an HTTP 404 at the root is expected. Stop the server with Ctrl+C. The build and server startup were verified locally on 2026-12-08. The HTTP 404 response was not explicitly tested.
+
+#### Bootstrap validation
+
+- Environment: local Linux x86_64, Amazon Corretto 25.0.5.1 (SDKMAN candidate `25.0.5.1.2-amzn`), Spring Boot 4.0.10, configured Maven 3.9.11 and AWS SDK BOM 2.59.16.
+- Tested commit: [`3ec278e`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/3ec278e44382696c0196953a75c20b5c21618225).
+- `./mvnw clean verify`: BUILD SUCCESS; executable JAR generated (2026-12-08 10:47:10 UTC-03:00).
+- `cat target/surefire-reports/*.txt`: 1 test, 0 failures, 0 errors, 0 skipped (`BlackFridayConcurrencyApplicationTests`).
+- `./mvnw spring-boot:run`: embedded Tomcat 11.0.27 started on HTTP port 8080 (2026-12-08 10:49:45 UTC-03:00).
+
+Evidence source: local terminal output supplied by the maintainer. No AWS resources or purchase experiments were exercised. These are bootstrap checks, not experimental results.
+
+### Full lab setup (pending)
+
+Runnable instructions for the full experiment are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
 
 ## Limitations
 
