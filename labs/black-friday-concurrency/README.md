@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap and DynamoDB Local integration validated; persistence layer prepared, repository validation pending.
+Status: In progress — Spring Boot bootstrap, DynamoDB Local integration and persistence layer validated locally; purchase implementation and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -198,7 +198,17 @@ With the database and tables prepared as above, run:
 RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
-Seven new repository tests exercise existing/missing products, stock updates, rejection of updates to missing products, order persistence, duplicate rejection and order listing. Each test uses unique synthetic IDs and removes its own records afterward. The main seed product is not modified by repository tests. The order repository tests exercise persistence independently of purchase rules, so their synthetic product IDs need not exist in Products. Do not run tests concurrently with experiments. Expected total: 9 tests, no failures, errors or skips. Execution is pending.
+Seven new repository tests exercise existing/missing products, stock updates, rejection of updates to missing products, order persistence, duplicate rejection and order listing. Each test uses unique synthetic IDs and removes its own records afterward. The main seed product is not modified by repository tests. The order repository tests exercise persistence independently of purchase rules, so their synthetic product IDs need not exist in Products. Do not run tests concurrently with experiments. Expected total: 9 tests, no failures, errors or skips. This result was confirmed locally on 2026-12-08.
+
+#### Persistence validation
+
+- Tested implementation: [`d171cf5`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/d171cf593161f3e8406ace74b8d41144958d3654).
+- Environment: local Linux with the previously validated Java 25 and DynamoDB Local setup.
+- Build: BUILD SUCCESS at 2026-12-08 11:47:28 UTC-03:00; executable JAR generated.
+- Surefire reports: `BlackFridayConcurrencyApplicationTests` (1), `DynamoDbLocalTests` (1), `ProductRepositoryTests` (4), `OrderRepositoryTests` (3). Total: 9 tests, 0 failures, 0 errors, 0 skipped.
+- Evidence source: maintainer-supplied build and Surefire report summaries.
+
+These checks validate repository behavior on DynamoDB Local. They do not establish concurrency correctness, managed AWS behavior, or performance.
 
 No purchase strategies, HTTP endpoints or new AWS resources are introduced in this milestone.
 
