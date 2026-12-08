@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap, DynamoDB Local integration, persistence and naive sequential purchase behavior validated locally; controlled experiments and managed AWS validation pending.
+Status: In progress — bootstrap, local persistence and naive sequential purchase behavior validated; REST API implemented, validation pending.
 
 ## Problem and learning objective
 
@@ -163,7 +163,7 @@ Without the opt-in environment variable, the integration test is skipped and the
 ./mvnw clean verify
 ```
 
-The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive purchase strategy is implemented; API endpoints and subsequent strategies are still pending.
+The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive purchase strategy and REST API are implemented; subsequent strategies and UI are still pending.
 
 ```bash
 ./mvnw spring-boot:run
@@ -242,6 +242,39 @@ Four new integration tests exercise a successful purchase, exhausted stock, a mi
 These sequential tests do not establish concurrency correctness; the race is a hypothesis to reproduce in the controlled experiments.
 
 No HTTP endpoints, UI, additional strategies or managed AWS resources are introduced by this milestone.
+
+### REST API (step 5.5)
+
+Two controllers expose the three agreed endpoints. ProductService and OrderService handle queries; PurchaseService continues to delegate to the selected strategy. Product and Order records are returned directly because their fields match the API contract. PurchaseRequest validates a non-blank product ID; ApiError provides a code and message.
+
+| HTTP status | Error code |
+| --- | --- |
+| 400 | INVALID_REQUEST |
+| 404 | PRODUCT_NOT_FOUND |
+| 409 | OUT_OF_STOCK |
+| 500 | INTERNAL_ERROR |
+| 503 | SERVICE_UNAVAILABLE |
+
+The API maps known transient SDK service failures (throttling, HTTP 429/5xx), SDK timeouts and direct I/O causes to 503; other SDK failures remain technical errors (500), not inventory rejections. Future strategies must classify transaction cancellation reasons before returning domain errors. Internal error details are logged but not returned to clients. No automatic purchase retry or HTTP idempotency is added.
+
+The local profile binds the HTTP server to 127.0.0.1 to prevent unintended network exposure. Keep deliberately unsafe strategies private in AWS.
+
+With the local database running and prepared, execute:
+
+```bash
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+Expected: 25 tests (13 previous, 9 MVC integration tests backed by DynamoDB Local and 3 standalone MVC error tests using mocked service failures), no failures, errors or skips. The API integration tests use isolated product IDs and clean up their records. Do not run these tests concurrently with experiments. Error tests exercise HTTP mapping, not actual AWS outages. Execution remains pending.
+
+Manual read-only checks (start the app with `./mvnw spring-boot:run` first):
+
+```bash
+curl -i http://127.0.0.1:8080/api/products/headphone-001
+curl -i http://127.0.0.1:8080/api/orders
+```
+
+A manual purchase changes the seed inventory and creates an order. Use a dedicated fresh dataset and reset the local database before running tests that require stock 1. The UI, controlled concurrency experiments and managed AWS verification remain pending.
 
 ### Full lab setup (pending)
 
