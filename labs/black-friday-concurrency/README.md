@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap validated locally; experiment implementation and validation pending.
+Status: In progress — Spring Boot bootstrap and DynamoDB Local integration validated; purchase implementation and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -69,7 +69,7 @@ The static page displays product, stock, purchase outcome and confirmed orders. 
 - AWS SDK for Java v2 (BOM 2.59.16) and direct DynamoDbClient, not JPA or a third-party abstraction.
 - Spring MVC, validation and essential JUnit integration/concurrency tests.
 - Docker Compose and DynamoDB Local. Java concurrency utilities and HTTP client; k6 only if justified.
-- SDK and Maven versions are pinned; the DynamoDB Local container version will be pinned when introduced. No Terraform or CloudWatch setup initially.
+- SDK and Maven versions are pinned; DynamoDB Local 3.3.1 and AWS CLI 2.31.0 container tags are pinned. No Terraform or CloudWatch setup initially.
 
 Two independent startup settings:
 
@@ -102,7 +102,7 @@ See the [experiment plan](experiments/README.md). All results remain pending. Re
 
 ### Bootstrap (step 5.1)
 
-The initial application contains only the Spring Boot entry point and a context smoke test. The DynamoDB dependency is declared, but no client, database profiles, tables, API endpoints or purchase strategies are implemented. No AWS account or Docker is needed for this milestone.
+At step 5.1, the initial application contained only the Spring Boot entry point and a context smoke test. The DynamoDB dependency was declared but no database configuration was implemented. No AWS account or Docker was needed for that milestone.
 
 Prerequisites: Amazon Corretto 25 (or another Java 25 JDK), and network access to Maven Central on the first build. The Maven Wrapper downloads Maven 3.9.11 if needed. Its scripts are from [Apache Maven Wrapper 3.3.4](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4), with license and notice included under `.mvn/wrapper/`.
 
@@ -127,6 +127,61 @@ On Windows, use `mvnw.cmd` instead of `./mvnw`. Expected: the context test passe
 - `./mvnw spring-boot:run`: embedded Tomcat 11.0.27 started on HTTP port 8080 (2026-12-08 10:49:45 UTC-03:00).
 
 Evidence source: local terminal output supplied by the maintainer. No AWS resources or purchase experiments were exercised. These are bootstrap checks, not experimental results.
+
+### DynamoDB setup (step 5.2)
+
+Status: local setup and integration verified on 2026-12-08; managed AWS validation pending.
+
+Requirements: Java 25, Docker Engine with Docker Compose v2, and access to Docker Hub and Maven Central for the first run. The local database uses the pinned image `amazon/dynamodb-local:3.3.1`, shared database mode and in-memory storage. Port 8000 is bound to loopback only. The administration container uses `amazon/aws-cli:2.31.0`; no host AWS CLI installation or AWS account is required. Both pinned images were pulled successfully during local validation.
+
+From the lab directory:
+
+```bash
+docker compose up -d dynamodb-local
+docker compose run --rm -T --no-deps aws-cli
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+The administrative script waits for the local database, creates `Products` and `Orders` if missing, and inserts `headphone-001` (Headphones, stock 1) only if that product does not exist. It never overwrites inventory or deletes orders. On an existing dataset, use a fresh database for the integration test: the test expects the initial product with stock 1. Do not run the test concurrently with purchase experiments.
+
+Expected on a fresh database: the context test and local integration test pass, both tables have the expected string partition keys, the seeded product is readable, and a uniquely identified temporary order can be written, read and deleted. These expected outcomes were confirmed by the local integration test on 2026-12-08.
+
+#### Local integration validation
+
+- Environment: Linux x86_64, Amazon Corretto 25.0.5.1, Spring Boot 4.0.10, Maven 3.9.11, Docker 29.6.2 and Docker Compose v2.34.0-desktop.1; pinned DynamoDB Local and AWS CLI image tags as above.
+- Tested implementation: [`dc5e936`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/dc5e936a05b208297eee7f1c4dd6de0ce29d27e1).
+- `docker compose up -d dynamodb-local`: image pulled and container started.
+- `docker compose run --rm -T --no-deps aws-cli`: image pulled, both tables created, seed product read back with stock 1.
+- `RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify`: BUILD SUCCESS at 2026-12-08 11:18:21 UTC-03:00; 2 tests, 0 failures, 0 errors, 0 skipped. Both context and local integration tests passed; executable JAR generated.
+- The Maven/Guice deprecated Unsafe and Mockito/Byte Buddy dynamic-agent warnings were non-blocking. Future JDK compatibility may require attention.
+
+Evidence: maintainer-supplied terminal output. This is infrastructure integration validation, not a purchase experiment. Managed AWS, standalone startup after this change, repeat initialization, cleanup and the non-opt-in build were not separately exercised in this run.
+
+Without the opt-in environment variable, the integration test is skipped and the normal context test requires no running database:
+
+```bash
+./mvnw clean verify
+```
+
+The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. Purchase strategies and API endpoints are still pending.
+
+```bash
+./mvnw spring-boot:run
+```
+
+The same local endpoint can be used by independent JVMs on the host. Local cleanup (stop any application processes first):
+
+```bash
+docker compose down
+```
+
+**This deletes the entire in-memory local lab dataset.** Re-run setup to start with a fresh dataset. Save any experimental evidence before cleanup. Images remain cached and may be removed manually if desired. No AWS resources are created by these local commands.
+
+#### Managed AWS (not yet validated)
+
+The `aws` profile is explicitly opt-in. It does not create tables or modify infrastructure on startup. Before using it, provision dedicated `Products` and `Orders` tables with the schema documented above, choose a region, configure least-privilege IAM and document cost and cleanup. Do not use an existing production dataset, set custom SDK endpoint overrides or share credentials. Managed provisioning commands and the actual cost estimate will be documented before the cloud execution milestone. No managed AWS resources have been created or tested.
+
+References: [DynamoDB Local setup](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.DownloadingAndRunning.html), [SDK endpoint configuration](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/endpoint-config.html), [SDK credential chain](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/credentials-chain.html), [SDK region chain](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/region-selection.html), [AWS CLI Docker images](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-docker.html).
 
 ### Full lab setup (pending)
 

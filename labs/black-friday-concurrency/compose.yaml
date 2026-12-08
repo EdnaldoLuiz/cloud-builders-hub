@@ -1,0 +1,20 @@
+services:
+  dynamodb-local:
+    image: amazon/dynamodb-local:3.3.1
+    command: "-jar DynamoDBLocal.jar -inMemory -sharedDb"
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  aws-cli:
+    image: amazon/aws-cli:2.31.0
+    profiles: ["tools"]
+    entrypoint: ["/bin/sh", "/scripts/init-local.sh"]
+    environment:
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_PAGER: ""
+      AWS_MAX_ATTEMPTS: "1"
+    volumes:
+      - ./scripts/init-local.sh:/scripts/init-local.sh:ro
