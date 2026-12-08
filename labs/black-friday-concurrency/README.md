@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap and DynamoDB Local integration validated; persistence layer prepared, repository validation pending.
+Status: In progress — Spring Boot bootstrap, DynamoDB Local integration and persistence validated locally; naive purchase strategy implemented, validation pending.
 
 ## Problem and learning objective
 
@@ -92,7 +92,7 @@ Use a PurchaseStrategy interface selected at startup through Spring Boot conditi
 | V4 | conditional | 2 | Atomic decrement conditioned on stock > 0, then separate order write. |
 | V5 | transactional | 2 | TransactWriteItems: conditional decrement and conditional order creation together. |
 
-The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. These are design intentions, not implemented or tested behavior.
+The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. The naive strategy is implemented; later strategies and experimental validation remain pending.
 
 ## Experiments and evidence
 
@@ -163,7 +163,7 @@ Without the opt-in environment variable, the integration test is skipped and the
 ./mvnw clean verify
 ```
 
-The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. Purchase strategies and API endpoints are still pending.
+The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive purchase strategy is implemented; API endpoints and subsequent strategies are still pending.
 
 ```bash
 ./mvnw spring-boot:run
@@ -198,9 +198,41 @@ With the database and tables prepared as above, run:
 RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
-Seven new repository tests exercise existing/missing products, stock updates, rejection of updates to missing products, order persistence, duplicate rejection and order listing. Each test uses unique synthetic IDs and removes its own records afterward. The main seed product is not modified by repository tests. The order repository tests exercise persistence independently of purchase rules, so their synthetic product IDs need not exist in Products. Do not run tests concurrently with experiments. Expected total: 9 tests, no failures, errors or skips. Execution is pending.
+Seven new repository tests exercise existing/missing products, stock updates, rejection of updates to missing products, order persistence, duplicate rejection and order listing. Each test uses unique synthetic IDs and removes its own records afterward. The main seed product is not modified by repository tests. The order repository tests exercise persistence independently of purchase rules, so their synthetic product IDs need not exist in Products. Do not run tests concurrently with experiments. Expected total: 9 tests, no failures, errors or skips. This result was confirmed locally on 2026-12-08.
+
+#### Persistence validation
+
+- Tested implementation: [`d171cf5`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/d171cf593161f3e8406ace74b8d41144958d3654).
+- Environment: local Linux with the previously validated Java 25 and DynamoDB Local setup.
+- Build: BUILD SUCCESS at 2026-12-08 11:47:28 UTC-03:00; executable JAR generated.
+- Surefire reports: `BlackFridayConcurrencyApplicationTests` (1), `DynamoDbLocalTests` (1), `ProductRepositoryTests` (4), `OrderRepositoryTests` (3). Total: 9 tests, 0 failures, 0 errors, 0 skipped.
+- Evidence source: maintainer-supplied build and Surefire report summaries.
+
+These checks validate repository behavior on DynamoDB Local. They do not establish concurrency correctness, managed AWS behavior, or performance.
 
 No purchase strategies, HTTP endpoints or new AWS resources are introduced in this milestone.
+
+### Naive purchase strategy (step 5.4)
+
+The application now has a stable `PurchaseService` that delegates to one startup-selected `PurchaseStrategy`. The only available implementation is `NaivePurchaseStrategy` (V1). The interim default is `naive`; the completed lab will default to `transactional`.
+
+```bash
+LAB_PURCHASE_STRATEGY=naive ./mvnw spring-boot:run
+```
+
+An explicit environment-variable placeholder maps `LAB_PURCHASE_STRATEGY` to the Spring property `lab.purchase-strategy`. An unsupported value leaves no strategy bean and prevents application startup. The configuration is not a runtime switch.
+
+The baseline reads a product, rejects missing products and exhausted stock, writes the absolute stock value minus one, creates a unique order with a UTC timestamp, persists it and returns the confirmed order. These operations deliberately remain separate: concurrent requests can observe the same stock, and an order-write failure can leave stock reduced. No sleeps, barriers or synchronization are included in production execution.
+
+With DynamoDB Local running and the tables prepared, execute:
+
+```bash
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+Four new integration tests exercise a successful purchase, exhausted stock, a missing product and two sequential purchases of the last unit. They use isolated synthetic product IDs and remove their own products and orders. Expected total: 13 tests, no failures, errors or skips. Execution is pending. These sequential tests do not establish concurrency correctness; the race is a hypothesis to reproduce in the controlled experiments.
+
+No HTTP endpoints, UI, additional strategies or managed AWS resources are introduced by this milestone.
 
 ### Full lab setup (pending)
 
