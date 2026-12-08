@@ -1,6 +1,7 @@
 package io.github.ednaldoluiz.blackfriday.repository;
 
 import io.github.ednaldoluiz.blackfriday.model.Product;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
@@ -29,6 +30,16 @@ public class ProductRepository {
         }
 
         return Optional.of(toProduct(response.item()));
+    }
+
+    public List<Product> findAll() {
+        return dynamoDb.scanPaginator(request -> request
+                        .tableName(TABLE_NAME)
+                        .consistentRead(true))
+                .items()
+                .stream()
+                .map(this::toProduct)
+                .toList();
     }
 
     /**

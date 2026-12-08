@@ -45,21 +45,33 @@ ensure_table() {
 ensure_table Products productId
 ensure_table Orders orderId
 
-if result=$(ddb put-item --table-name Products \
-    --item '{"productId":{"S":"headphone-001"},"name":{"S":"Headphones"},"stock":{"N":"1"}}' \
-    --condition-expression 'attribute_not_exists(productId)' 2>&1); then
-    echo "Seeded headphone-001 with stock 1."
-else
-    case "$result" in
-        *ConditionalCheckFailedException*)
-            echo "Product already exists; inventory preserved."
-            ;;
-        *)
-            printf '%s\n' "$result" >&2
-            exit 1
-            ;;
-    esac
-fi
+seed_product() {
+    product_id="$1"
+    product_name="$2"
+    initial_stock="$3"
+    item=$(printf '{"productId":{"S":"%s"},"name":{"S":"%s"},"stock":{"N":"%s"}}' \
+        "$product_id" "$product_name" "$initial_stock")
 
-ddb get-item --table-name Products --key '{"productId":{"S":"headphone-001"}}' --consistent-read
+    if result=$(ddb put-item --table-name Products --item "$item" \
+        --condition-expression 'attribute_not_exists(productId)' 2>&1); then
+        echo "Seeded $product_id with stock $initial_stock."
+    else
+        case "$result" in
+            *ConditionalCheckFailedException*)
+                echo "$product_id already exists; inventory preserved."
+                ;;
+            *)
+                printf '%s\n' "$result" >&2
+                return 1
+                ;;
+        esac
+    fi
+}
+
+seed_product headphone-001 "Headphones" 1
+seed_product smartwatch-001 "Smartwatch" 15
+seed_product keyboard-001 "Mechanical Keyboard" 20
+seed_product mouse-001 "Wireless Mouse" 30
+
+ddb scan --table-name Products --consistent-read
 echo "Local database setup completed."

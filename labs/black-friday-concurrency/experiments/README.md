@@ -20,7 +20,7 @@ Status: Planned. No measurements collected.
 
 ## Planned test matrix
 
-The following values are hypotheses, NOT measurements. Orders means new persisted orders for the tested product. Expected successful runs assume no unresolved technical failure; the naive and distributed-lock failure cases require the relevant interleaving.
+The storefront includes four products, but the planned scenarios target only headphone-001 in a dedicated dataset. Other catalog products are outside the experiment and must not affect order counts or consistency checks. The following values are hypotheses, NOT measurements. Orders means new persisted orders for the tested product. Expected successful runs assume no unresolved technical failure; the naive and distributed-lock failure cases require the relevant interleaving.
 
 | Experiment | Strategy | Scenario / instances | Expected final stock | Expected new orders |
 | --- | --- | --- | ---: | ---: |

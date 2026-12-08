@@ -63,6 +63,23 @@ class ProductRepositoryTests {
     }
 
     @Test
+    void listsPersistedProductsIncludingSoldOutItems() {
+        repository.updateStock(productId, 0);
+        dynamoDb.putItem(request -> request
+                .tableName("Products")
+                .item(Map.of(
+                        "productId", string(missingProductId),
+                        "name", string("Second test product"),
+                        "stock", AttributeValue.builder().n("3").build()))
+                .conditionExpression("attribute_not_exists(productId)"));
+
+        var products = repository.findAll();
+
+        assertTrue(products.contains(new Product(productId, "Test product", 0)));
+        assertTrue(products.contains(new Product(missingProductId, "Second test product", 3)));
+    }
+
+    @Test
     void returnsEmptyForMissingProduct() {
         assertTrue(repository.findById(missingProductId).isEmpty());
     }
