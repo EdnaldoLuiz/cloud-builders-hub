@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap validated locally; DynamoDB configuration prepared, integration validation pending.
+Status: In progress — Spring Boot bootstrap and DynamoDB Local integration validated; purchase implementation and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -130,9 +130,9 @@ Evidence source: local terminal output supplied by the maintainer. No AWS resour
 
 ### DynamoDB setup (step 5.2)
 
-Status: configuration and local integration test prepared; execution pending.
+Status: local setup and integration verified on 2026-12-08; managed AWS validation pending.
 
-Requirements: Java 25, Docker Engine with Docker Compose v2, and access to Docker Hub and Maven Central for the first run. The local database uses the pinned image `amazon/dynamodb-local:3.3.1`, shared database mode and in-memory storage. Port 8000 is bound to loopback only. The administration container uses `amazon/aws-cli:2.31.0`; no host AWS CLI installation or AWS account is required. Both images must be pulled and verified during validation.
+Requirements: Java 25, Docker Engine with Docker Compose v2, and access to Docker Hub and Maven Central for the first run. The local database uses the pinned image `amazon/dynamodb-local:3.3.1`, shared database mode and in-memory storage. Port 8000 is bound to loopback only. The administration container uses `amazon/aws-cli:2.31.0`; no host AWS CLI installation or AWS account is required. Both pinned images were pulled successfully during local validation.
 
 From the lab directory:
 
@@ -144,7 +144,18 @@ RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 
 The administrative script waits for the local database, creates `Products` and `Orders` if missing, and inserts `headphone-001` (Headphones, stock 1) only if that product does not exist. It never overwrites inventory or deletes orders. On an existing dataset, use a fresh database for the integration test: the test expects the initial product with stock 1. Do not run the test concurrently with purchase experiments.
 
-Expected on a fresh database: the context test and local integration test pass, both tables have the expected string partition keys, the seeded product is readable, and a uniquely identified temporary order can be written, read and deleted. These are expected outcomes, not recorded results.
+Expected on a fresh database: the context test and local integration test pass, both tables have the expected string partition keys, the seeded product is readable, and a uniquely identified temporary order can be written, read and deleted. These expected outcomes were confirmed by the local integration test on 2026-12-08.
+
+#### Local integration validation
+
+- Environment: Linux x86_64, Amazon Corretto 25.0.5.1, Spring Boot 4.0.10, Maven 3.9.11, Docker 29.6.2 and Docker Compose v2.34.0-desktop.1; pinned DynamoDB Local and AWS CLI image tags as above.
+- Tested implementation: [`dc5e936`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/dc5e936a05b208297eee7f1c4dd6de0ce29d27e1).
+- `docker compose up -d dynamodb-local`: image pulled and container started.
+- `docker compose run --rm -T --no-deps aws-cli`: image pulled, both tables created, seed product read back with stock 1.
+- `RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify`: BUILD SUCCESS at 2026-12-08 11:18:21 UTC-03:00; 2 tests, 0 failures, 0 errors, 0 skipped. Both context and local integration tests passed; executable JAR generated.
+- The Maven/Guice deprecated Unsafe and Mockito/Byte Buddy dynamic-agent warnings were non-blocking. Future JDK compatibility may require attention.
+
+Evidence: maintainer-supplied terminal output. This is infrastructure integration validation, not a purchase experiment. Managed AWS, standalone startup after this change, repeat initialization, cleanup and the non-opt-in build were not separately exercised in this run.
 
 Without the opt-in environment variable, the integration test is skipped and the normal context test requires no running database:
 
