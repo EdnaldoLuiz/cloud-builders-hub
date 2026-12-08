@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — bootstrap, local persistence and naive sequential purchase behavior validated; REST API implemented, validation pending.
+Status: In progress — bootstrap, local persistence, naive sequential purchase behavior and REST API validated locally; UI, controlled concurrency experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -265,7 +265,14 @@ With the local database running and prepared, execute:
 RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
-Expected: 25 tests (13 previous, 9 MVC integration tests backed by DynamoDB Local and 3 standalone MVC error tests using mocked service failures), no failures, errors or skips. The API integration tests use isolated product IDs and clean up their records. Do not run these tests concurrently with experiments. Error tests exercise HTTP mapping, not actual AWS outages. Execution remains pending.
+Expected: 25 tests (13 previous, 9 MVC integration tests backed by DynamoDB Local and 3 standalone MVC error tests using mocked service failures), no failures, errors or skips. The API integration tests use isolated product IDs and clean up their records. Do not run these tests concurrently with experiments. Error tests exercise HTTP mapping, not actual AWS outages. All 25 tests passed in the local Surefire reports supplied by the maintainer on 2026-12-08.
+
+#### REST API validation
+
+- Tested implementation: [`bb44a03`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/bb44a0367134938e0bd1b50e2b2081798ce80ab2).
+- Environment: previously prepared local Java 25 / DynamoDB Local lab.
+- Surefire reports: application context (1), DynamoDB Local (1), product repository (4), order repository (3), naive purchase strategy (4), PurchaseApiTests (9), ApiErrorTests (3). Total: 25 tests, 0 failures, 0 errors, 0 skipped.
+- Evidence: maintainer-supplied Surefire report summaries. Final Maven build status was not included in the excerpt. Manual HTTP checks, actual AWS outages, and controlled concurrent purchase experiments were not exercised.
 
 Manual read-only checks (start the app with `./mvnw spring-boot:run` first):
 
