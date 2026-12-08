@@ -78,6 +78,29 @@ class PurchaseApiTests {
     }
 
     @Test
+    void listsProductsWithCurrentStock() throws Exception {
+        seedProduct(0);
+
+        mvc.perform(get("/api/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[?(@.productId == '" + productId + "')].name",
+                        hasItem("API test product")))
+                .andExpect(jsonPath("$[?(@.productId == '" + productId + "')].stock",
+                        hasItem(0)));
+    }
+
+    @Test
+    void listsSeedCatalog() throws Exception {
+        mvc.perform(get("/api/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].productId", hasItem("headphone-001")))
+                .andExpect(jsonPath("$[*].productId", hasItem("smartwatch-001")))
+                .andExpect(jsonPath("$[*].productId", hasItem("keyboard-001")))
+                .andExpect(jsonPath("$[*].productId", hasItem("mouse-001")));
+    }
+
+    @Test
     void returnsNotFoundForMissingProduct() throws Exception {
         mvc.perform(get("/api/products/{id}", productId))
                 .andExpect(status().isNotFound())

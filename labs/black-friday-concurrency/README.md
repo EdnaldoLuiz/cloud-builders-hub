@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — bootstrap, local persistence, naive sequential purchase behavior and REST API validated locally; UI, controlled concurrency experiments and managed AWS validation pending.
+Status: In progress — bootstrap, local persistence, naive sequential purchase behavior and initial REST API validated locally; expanded catalog implemented, validation pending.
 
 ## Problem and learning objective
 
@@ -16,6 +16,7 @@ This investigation is intended for students and beginner-to-intermediate develop
 | RF02 | Purchase exactly one unit per request. |
 | RF03 | Persist confirmed orders. |
 | RF04 | List confirmed orders. |
+| RF05 | List products and current stock for the storefront (approved scope extension). |
 | RN01 | Confirm a purchase only when stock is available. |
 | RN02 | Each confirmed purchase consumes one unit. |
 | RN03 | Stock must never be negative. |
@@ -25,7 +26,7 @@ This investigation is intended for students and beginner-to-intermediate develop
 | RNF02 | Preserve correctness with multiple application instances. |
 | RNF03 | Make purchase outcomes and stored data observable for verification. |
 
-In scope: one minimal product page, purchases, inventory, orders, concurrency, multiple instances and reproducible tests. Out of scope: authentication, customers, payments, prices as business data, carts, shipping, coupons, replenishment during experiments, caching, messaging, microservices, CI/CD and comprehensive performance analysis.
+In scope: a small four-product storefront, individual product pages, a separate experiment monitor, purchases, inventory, orders, concurrency, multiple instances and reproducible tests. Out of scope: authentication, customers, payments, prices as business data, carts, shipping, coupons, replenishment during experiments, caching, messaging, microservices, CI/CD and comprehensive performance analysis.
 
 ## Architecture
 
@@ -55,13 +56,14 @@ Each order represents one purchased unit. A generated unique order ID identifies
 
 | Method and path | Request | Success |
 | --- | --- | --- |
+| GET /api/products | No body | 200; array of products |
 | GET /api/products/{id} | Product ID in path | 200; productId, name, stock |
 | POST /api/orders | JSON: {"productId":"headphone-001"} | 201; orderId, productId, createdAt |
 | GET /api/orders | No body | 200; array of orders |
 
 Errors use a JSON code and message: 400 invalid input, 404 missing product, 409 out of stock, 500 unexpected failure, 503 temporary unavailability or unresolved transaction contention. Do not classify every transaction cancellation as out of stock. Confirm purchases only after persistence succeeds. Ambiguous responses and HTTP request idempotency are acknowledged limitations.
 
-The static page displays product, stock, purchase outcome and confirmed orders. A visible environment indicator is optional. No frontend framework, public reset endpoint or runtime strategy switch. A separate administrative script prepares dedicated lab data.
+The planned storefront lists products and links to individual purchase pages. A separate experiment monitor displays stock and confirmed orders for the selected product. A visible environment indicator is optional. No frontend framework, public reset endpoint or runtime strategy switch. A separate administrative script prepares dedicated lab data.
 
 ### Technology and configuration
 
@@ -142,7 +144,7 @@ docker compose run --rm -T --no-deps aws-cli
 RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
-The administrative script waits for the local database, creates `Products` and `Orders` if missing, and inserts `headphone-001` (Headphones, stock 1) only if that product does not exist. It never overwrites inventory or deletes orders. On an existing dataset, use a fresh database for the integration test: the test expects the initial product with stock 1. Do not run the test concurrently with purchase experiments.
+The administrative script waits for the local database, creates `Products` and `Orders` if missing, and inserts the four catalog products listed in step 5.6.1 only when their IDs do not already exist. It never overwrites inventory or deletes orders. On an existing dataset, use a fresh database for the integration test: the test expects the initial product with stock 1. Do not run the test concurrently with purchase experiments.
 
 Expected on a fresh database: the context test and local integration test pass, both tables have the expected string partition keys, the seeded product is readable, and a uniquely identified temporary order can be written, read and deleted. These expected outcomes were confirmed by the local integration test on 2026-12-08.
 
@@ -283,13 +285,40 @@ curl -i http://127.0.0.1:8080/api/orders
 
 A manual purchase changes the seed inventory and creates an order. Use a dedicated fresh dataset and reset the local database before running tests that require stock 1. The UI, controlled concurrency experiments and managed AWS verification remain pending.
 
+### Catalog expansion (step 5.6.1)
+
+Approved scope extension: a four-product storefront for a more realistic shopping experience. The original experiment still targets headphone-001. The Products and Orders schemas, purchase strategies and all existing endpoints are unchanged.
+
+| Product ID | Name | Initial stock (fresh seed only) |
+| --- | --- | ---: |
+| headphone-001 | Headphones | 1 |
+| smartwatch-001 | Smartwatch | 15 |
+| keyboard-001 | Mechanical Keyboard | 20 |
+| mouse-001 | Wireless Mouse | 30 |
+
+The local administration script seeds missing products with conditional PutItem operations. Re-running setup preserves existing products, stock and orders; it is not an experiment reset. Names and stock come from DynamoDB. Future frontend assets may provide illustrative prices, descriptions and photos; they are not business data or payment amounts.
+
+GET /api/products returns the product records (including sold-out products) using a paginated, strongly consistent Scan. Results have no guaranteed order and are not a cross-item atomic snapshot; the frontend can choose its own presentation order. Scan is appropriate for this small dedicated lab, not a production catalog recommendation.
+
+From the lab directory, keep the local database running and re-run the seed script before testing:
+
+```bash
+docker compose up -d dynamodb-local
+docker compose run --rm -T --no-deps aws-cli
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+Expected: 28 tests, no failures, errors or skips (25 previous plus 1 repository and 2 API tests). New tests check listing multiple products including a sold-out item, current stock in API output, and presence of all four catalog IDs. Seed presence assertions do not require untouched stock for the three additional products. The earlier infrastructure test still requires headphone-001 at stock 1. Local execution is pending.
+
+The experiment plan remains unchanged: use a dedicated clean dataset, capture the tested product's initial stock and order IDs, and count only new orders for that product. No storefront assets, payments, cart, new dependencies or managed AWS resources are introduced in this step.
+
 ### Full lab setup (pending)
 
 Runnable instructions for the full experiment are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
 
 ## Limitations
 
-This is a controlled synthetic experiment, not a real incident or production ecommerce design. DynamoDB Local does not establish managed-service performance and differs in some transaction conflict behavior. Validate material managed-service claims separately. A fixed stock of one product simplifies the experiment; payments, HTTP idempotency and large-scale performance are not investigated.
+This is a controlled synthetic experiment, not a real incident or production ecommerce design. DynamoDB Local does not establish managed-service performance and differs in some transaction conflict behavior. Validate material managed-service claims separately. Controlled experiments target one product at a time, regardless of the storefront catalog; payments, HTTP idempotency and large-scale performance are not investigated.
 
 ## Related material
 
