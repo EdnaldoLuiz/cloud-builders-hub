@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap and DynamoDB Local integration validated; purchase implementation and managed AWS validation pending.
+Status: In progress — Spring Boot bootstrap and DynamoDB Local integration validated; persistence layer prepared, repository validation pending.
 
 ## Problem and learning objective
 
@@ -182,6 +182,25 @@ docker compose down
 The `aws` profile is explicitly opt-in. It does not create tables or modify infrastructure on startup. Before using it, provision dedicated `Products` and `Orders` tables with the schema documented above, choose a region, configure least-privilege IAM and document cost and cleanup. Do not use an existing production dataset, set custom SDK endpoint overrides or share credentials. Managed provisioning commands and the actual cost estimate will be documented before the cloud execution milestone. No managed AWS resources have been created or tested.
 
 References: [DynamoDB Local setup](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.DownloadingAndRunning.html), [SDK endpoint configuration](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/endpoint-config.html), [SDK credential chain](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/credentials-chain.html), [SDK region chain](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/region-selection.html), [AWS CLI Docker images](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-docker.html).
+
+### Persistence layer (step 5.3)
+
+The persistence layer uses immutable Java records (`Product` and `Order`) and two concrete Spring repositories with constructor injection and the direct DynamoDB SDK client. The repositories handle item mapping and persistence, not purchase business rules.
+
+- `ProductRepository.findById`: strongly consistent read; returns an empty Optional if missing.
+- `ProductRepository.updateStock`: sets an absolute stock value and rejects missing products. Intentionally does not prevent concurrent read-modify-write races; this is the baseline operation for the naive strategy, not a safe purchase algorithm.
+- `OrderRepository.save`: conditional Put rejects existing order IDs.
+- `OrderRepository.findAll`: paginated Scan with consistent reads; no ordering guarantee and no atomic snapshot across pages. Suitable for the small lab dataset when requests have settled.
+
+With the database and tables prepared as above, run:
+
+```bash
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+Seven new repository tests exercise existing/missing products, stock updates, rejection of updates to missing products, order persistence, duplicate rejection and order listing. Each test uses unique synthetic IDs and removes its own records afterward. The main seed product is not modified by repository tests. The order repository tests exercise persistence independently of purchase rules, so their synthetic product IDs need not exist in Products. Do not run tests concurrently with experiments. Expected total: 9 tests, no failures, errors or skips. Execution is pending.
+
+No purchase strategies, HTTP endpoints or new AWS resources are introduced in this milestone.
 
 ### Full lab setup (pending)
 
