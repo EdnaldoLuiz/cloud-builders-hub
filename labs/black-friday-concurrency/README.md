@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: Planned — design agreed; implementation and validation pending.
+Status: In progress — Spring Boot bootstrap prepared; build and runtime validation pending.
 
 ## Problem and learning objective
 
@@ -65,11 +65,11 @@ The static page displays product, stock, purchase outcome and confirmed orders. 
 
 ### Technology and configuration
 
-- Java 25 LTS (Amazon Corretto), Spring Boot 4.0.10 (agreed baseline; verify availability and compatibility at implementation), Maven Wrapper.
-- AWS SDK for Java v2 with BOM and direct DynamoDbClient, not JPA or a third-party abstraction.
+- Java 25 LTS (Amazon Corretto), Spring Boot 4.0.10, Maven 3.9.11 via Maven Wrapper 3.3.4 (only-script).
+- AWS SDK for Java v2 (BOM 2.59.16) and direct DynamoDbClient, not JPA or a third-party abstraction.
 - Spring MVC, validation and essential JUnit integration/concurrency tests.
 - Docker Compose and DynamoDB Local. Java concurrency utilities and HTTP client; k6 only if justified.
-- Pin exact SDK, Maven and container versions during implementation. No Terraform or CloudWatch setup initially.
+- SDK and Maven versions are pinned; the DynamoDB Local container version will be pinned when introduced. No Terraform or CloudWatch setup initially.
 
 Two independent startup settings:
 
@@ -100,7 +100,27 @@ See the [experiment plan](experiments/README.md). All results remain pending. Re
 
 ## Setup, costs and cleanup
 
-Runnable instructions are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
+## Bootstrap (step 5.1)
+
+The initial application contains only the Spring Boot entry point and a context smoke test. The DynamoDB dependency is declared, but no client, database profiles, tables, API endpoints or purchase strategies are implemented. No AWS account or Docker is needed for this milestone.
+
+Prerequisites: Amazon Corretto 25 (or another Java 25 JDK), and network access to Maven Central on the first build. The Maven Wrapper downloads Maven 3.9.11 if needed. Its scripts are from [Apache Maven Wrapper 3.3.4](https://github.com/apache/maven-wrapper/tree/maven-wrapper-3.3.4), with license and notice included under `.mvn/wrapper/`.
+
+From the repository root (Linux/macOS):
+
+```bash
+cd labs/black-friday-concurrency
+java -version
+./mvnw --version
+./mvnw clean verify
+./mvnw spring-boot:run
+```
+
+On Windows, use `mvnw.cmd` instead of `./mvnw`. Expected: the context test passes, the executable JAR is built, and the embedded server starts on port 8080. No endpoint exists yet; an HTTP 404 at the root is expected. Stop the server with Ctrl+C. These commands and outcomes are not yet verified: the preparation environment had Java 21, no Maven installation, and no access to Maven Central.
+
+### Full lab setup (pending)
+
+Runnable instructions for the full experiment are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
 
 ## Limitations
 
