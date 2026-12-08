@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap prepared; build and runtime validation pending.
+Status: In progress — Spring Boot bootstrap validated locally; experiment implementation and validation pending.
 
 ## Problem and learning objective
 
@@ -100,7 +100,7 @@ See the [experiment plan](experiments/README.md). All results remain pending. Re
 
 ## Setup, costs and cleanup
 
-## Bootstrap (step 5.1)
+### Bootstrap (step 5.1)
 
 The initial application contains only the Spring Boot entry point and a context smoke test. The DynamoDB dependency is declared, but no client, database profiles, tables, API endpoints or purchase strategies are implemented. No AWS account or Docker is needed for this milestone.
 
@@ -116,7 +116,17 @@ java -version
 ./mvnw spring-boot:run
 ```
 
-On Windows, use `mvnw.cmd` instead of `./mvnw`. Expected: the context test passes, the executable JAR is built, and the embedded server starts on port 8080. No endpoint exists yet; an HTTP 404 at the root is expected. Stop the server with Ctrl+C. These commands and outcomes are not yet verified: the preparation environment had Java 21, no Maven installation, and no access to Maven Central.
+On Windows, use `mvnw.cmd` instead of `./mvnw`. Expected: the context test passes, the executable JAR is built, and the embedded server starts on port 8080. No endpoint exists yet; an HTTP 404 at the root is expected. Stop the server with Ctrl+C. The build and server startup were verified locally on 2026-12-08. The HTTP 404 response was not explicitly tested.
+
+#### Bootstrap validation
+
+- Environment: local Linux x86_64, Amazon Corretto 25.0.5.1 (SDKMAN candidate `25.0.5.1.2-amzn`), Spring Boot 4.0.10, configured Maven 3.9.11 and AWS SDK BOM 2.59.16.
+- Tested commit: [`3ec278e`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/3ec278e44382696c0196953a75c20b5c21618225).
+- `./mvnw clean verify`: BUILD SUCCESS; executable JAR generated (2026-12-08 10:47:10 UTC-03:00).
+- `cat target/surefire-reports/*.txt`: 1 test, 0 failures, 0 errors, 0 skipped (`BlackFridayConcurrencyApplicationTests`).
+- `./mvnw spring-boot:run`: embedded Tomcat 11.0.27 started on HTTP port 8080 (2026-12-08 10:49:45 UTC-03:00).
+
+Evidence source: local terminal output supplied by the maintainer. No AWS resources or purchase experiments were exercised. These are bootstrap checks, not experimental results.
 
 ### Full lab setup (pending)
 
