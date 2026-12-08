@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — Spring Boot bootstrap, DynamoDB Local integration and persistence validated locally; naive purchase strategy implemented, validation pending.
+Status: In progress — bootstrap, local persistence, naive sequential purchase behavior and REST API validated locally; UI, controlled concurrency experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -163,7 +163,7 @@ Without the opt-in environment variable, the integration test is skipped and the
 ./mvnw clean verify
 ```
 
-The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive purchase strategy is implemented; API endpoints and subsequent strategies are still pending.
+The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive purchase strategy and REST API are implemented; subsequent strategies and UI are still pending.
 
 ```bash
 ./mvnw spring-boot:run
@@ -230,9 +230,58 @@ With DynamoDB Local running and the tables prepared, execute:
 RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
-Four new integration tests exercise a successful purchase, exhausted stock, a missing product and two sequential purchases of the last unit. They use isolated synthetic product IDs and remove their own products and orders. Expected total: 13 tests, no failures, errors or skips. Execution is pending. These sequential tests do not establish concurrency correctness; the race is a hypothesis to reproduce in the controlled experiments.
+Four new integration tests exercise a successful purchase, exhausted stock, a missing product and two sequential purchases of the last unit. They use isolated synthetic product IDs and remove their own products and orders. Expected total: 13 tests, no failures, errors or skips. This result was confirmed by the local Surefire reports supplied by the maintainer on 2026-12-08.
+
+#### Naive purchase validation
+
+- Tested implementation: [`ba3bbb5`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/ba3bbb57b026e8a06fd50702d08b561cc68d6640).
+- Environment: previously prepared local Java 25 / DynamoDB Local lab.
+- Surefire reports: application context (1), DynamoDB Local integration (1), product repository (4), order repository (3), naive purchase strategy (4). Total: 13 tests, 0 failures, 0 errors, 0 skipped.
+- Evidence: maintainer-supplied Surefire summaries. The final Maven build status was not included in this excerpt; rejection of unsupported strategy configuration was not independently exercised.
+
+These sequential tests do not establish concurrency correctness; the race is a hypothesis to reproduce in the controlled experiments.
 
 No HTTP endpoints, UI, additional strategies or managed AWS resources are introduced by this milestone.
+
+### REST API (step 5.5)
+
+Two controllers expose the three agreed endpoints. ProductService and OrderService handle queries; PurchaseService continues to delegate to the selected strategy. Product and Order records are returned directly because their fields match the API contract. PurchaseRequest validates a non-blank product ID; ApiError provides a code and message.
+
+| HTTP status | Error code |
+| --- | --- |
+| 400 | INVALID_REQUEST |
+| 404 | PRODUCT_NOT_FOUND |
+| 409 | OUT_OF_STOCK |
+| 500 | INTERNAL_ERROR |
+| 503 | SERVICE_UNAVAILABLE |
+
+The API maps known transient SDK service failures (throttling, HTTP 429/5xx), SDK timeouts and direct I/O causes to 503; other SDK failures remain technical errors (500), not inventory rejections. Future strategies must classify transaction cancellation reasons before returning domain errors. Internal error details are logged but not returned to clients. No automatic purchase retry or HTTP idempotency is added.
+
+The local profile binds the HTTP server to 127.0.0.1 to prevent unintended network exposure. Keep deliberately unsafe strategies private in AWS.
+
+With the local database running and prepared, execute:
+
+```bash
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+Expected: 25 tests (13 previous, 9 MVC integration tests backed by DynamoDB Local and 3 standalone MVC error tests using mocked service failures), no failures, errors or skips. The API integration tests use isolated product IDs and clean up their records. Do not run these tests concurrently with experiments. Error tests exercise HTTP mapping, not actual AWS outages. All 25 tests passed in the local Surefire reports supplied by the maintainer on 2026-12-08.
+
+#### REST API validation
+
+- Tested implementation: [`bb44a03`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/bb44a0367134938e0bd1b50e2b2081798ce80ab2).
+- Environment: previously prepared local Java 25 / DynamoDB Local lab.
+- Surefire reports: application context (1), DynamoDB Local (1), product repository (4), order repository (3), naive purchase strategy (4), PurchaseApiTests (9), ApiErrorTests (3). Total: 25 tests, 0 failures, 0 errors, 0 skipped.
+- Evidence: maintainer-supplied Surefire report summaries. Final Maven build status was not included in the excerpt. Manual HTTP checks, actual AWS outages, and controlled concurrent purchase experiments were not exercised.
+
+Manual read-only checks (start the app with `./mvnw spring-boot:run` first):
+
+```bash
+curl -i http://127.0.0.1:8080/api/products/headphone-001
+curl -i http://127.0.0.1:8080/api/orders
+```
+
+A manual purchase changes the seed inventory and creates an order. Use a dedicated fresh dataset and reset the local database before running tests that require stock 1. The UI, controlled concurrency experiments and managed AWS verification remain pending.
 
 ### Full lab setup (pending)
 
