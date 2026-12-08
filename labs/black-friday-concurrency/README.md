@@ -1,0 +1,112 @@
+# Black Friday Concurrency Lab
+
+Status: Planned — design agreed; implementation and validation pending.
+
+## Problem and learning objective
+
+In a fictional Black Friday sale, two customers try to buy the last unit of a product. Both receive a purchase confirmation. How can a store prevent overselling when requests are concurrent and the application scales horizontally?
+
+This investigation is intended for students and beginner-to-intermediate developers. It explains race conditions, the limits of process-local locks, and how Amazon DynamoDB conditional updates and transactions can preserve inventory and order consistency. PostgreSQL and other databases can also solve this problem; this is not a comparative database benchmark.
+
+## Requirements and scope
+
+| ID | Requirement |
+| --- | --- |
+| RF01 | Retrieve a product and its available stock. |
+| RF02 | Purchase exactly one unit per request. |
+| RF03 | Persist confirmed orders. |
+| RF04 | List confirmed orders. |
+| RN01 | Confirm a purchase only when stock is available. |
+| RN02 | Each confirmed purchase consumes one unit. |
+| RN03 | Stock must never be negative. |
+| RN04 | Sales must not exceed initial stock; no replenishment during a run. |
+| RN05 | Stock reductions and order creation must remain consistent. |
+| RNF01 | Preserve the business rules under concurrent purchases. |
+| RNF02 | Preserve correctness with multiple application instances. |
+| RNF03 | Make purchase outcomes and stored data observable for verification. |
+
+In scope: one minimal product page, purchases, inventory, orders, concurrency, multiple instances and reproducible tests. Out of scope: authentication, customers, payments, prices as business data, carts, shipping, coupons, replenishment during experiments, caching, messaging, microservices, CI/CD and comprehensive performance analysis.
+
+## Architecture
+
+One layered Spring Boot application serves static HTML, CSS and JavaScript from `src/main/resources/static/` and exposes a REST API. The browser uses same-origin HTTP requests. The API can be tested without the UI. Controllers receive requests, services apply business rules, repositories interact with DynamoDB, and models/DTOs represent data. No business state lives exclusively in application memory.
+
+```mermaid
+flowchart LR
+    B[Browser / HTTP test client] --> A[Spring Boot: static UI + REST API]
+    A --> P[(Products)]
+    A --> O[(Orders)]
+```
+
+Multiple replicas use the same database and purchase strategy. Locally, run two independent JVMs or containers. AWS validation uses the managed database and, where useful, temporary EC2 instances with an Application Load Balancer. Auto Scaling is optional and not needed to prove the lock limitation.
+
+### Data model
+
+Two tables with simple string partition keys and no secondary indexes:
+
+| Table | Attributes |
+| --- | --- |
+| Products | productId (PK, string), name (string), stock (number) |
+| Orders | orderId (PK, string), productId (string), createdAt (UTC ISO 8601 string) |
+
+Each order represents one purchased unit. A generated unique order ID identifies it. Listing orders may use a paginated Scan over the small dedicated lab dataset. Use consistent reads when checking final state, after all operations complete.
+
+### API contracts
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| GET /api/products/{id} | Product ID in path | 200; productId, name, stock |
+| POST /api/orders | JSON: {"productId":"headphone-001"} | 201; orderId, productId, createdAt |
+| GET /api/orders | No body | 200; array of orders |
+
+Errors use a JSON code and message: 400 invalid input, 404 missing product, 409 out of stock, 500 unexpected failure, 503 temporary unavailability or unresolved transaction contention. Do not classify every transaction cancellation as out of stock. Confirm purchases only after persistence succeeds. Ambiguous responses and HTTP request idempotency are acknowledged limitations.
+
+The static page displays product, stock, purchase outcome and confirmed orders. A visible environment indicator is optional. No frontend framework, public reset endpoint or runtime strategy switch. A separate administrative script prepares dedicated lab data.
+
+### Technology and configuration
+
+- Java 25 LTS (Amazon Corretto), Spring Boot 4.0.10 (agreed baseline; verify availability and compatibility at implementation), Maven Wrapper.
+- AWS SDK for Java v2 with BOM and direct DynamoDbClient, not JPA or a third-party abstraction.
+- Spring MVC, validation and essential JUnit integration/concurrency tests.
+- Docker Compose and DynamoDB Local. Java concurrency utilities and HTTP client; k6 only if justified.
+- Pin exact SDK, Maven and container versions during implementation. No Terraform or CloudWatch setup initially.
+
+Two independent startup settings:
+
+| Setting | Values | Default in completed lab |
+| --- | --- | --- |
+| SPRING_PROFILES_ACTIVE | local, aws | local |
+| LAB_PURCHASE_STRATEGY | naive, local-lock, conditional, transactional | transactional |
+
+The local profile uses an explicit local endpoint and dummy credentials. The AWS profile uses the regional managed endpoint and SDK default credential chain (local AWS credentials or EC2 IAM role); never commit credentials. Provision cloud tables explicitly. The same artifact can run locally or on EC2. Startup must fail on unknown strategy; use the transactional strategy by default once implemented. Incomplete early milestones must not claim that the final strategy is available.
+
+### Purchase strategies
+
+Use a PurchaseStrategy interface selected at startup through Spring Boot conditional bean configuration. The controller and PurchaseService delegate to the selected implementation.
+
+| Stage | Strategy | Instances | Behavior to investigate |
+| --- | --- | --- | --- |
+| V1 | naive | 1 | Separate read, check, absolute stock update and order write. |
+| V2 | local-lock | 1 | Same logic with synchronized on a shared service object. |
+| V3 | local-lock | 2 | Same code, separate JVM locks, shared database. |
+| V4 | conditional | 2 | Atomic decrement conditioned on stock > 0, then separate order write. |
+| V5 | transactional | 2 | TransactWriteItems: conditional decrement and conditional order creation together. |
+
+The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. These are design intentions, not implemented or tested behavior.
+
+## Experiments and evidence
+
+See the [experiment plan](experiments/README.md). All results remain pending. Record actual versions, dates, setup, commands, trials and evidence after implementation.
+
+## Setup, costs and cleanup
+
+Runnable instructions are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
+
+## Limitations
+
+This is a controlled synthetic experiment, not a real incident or production ecommerce design. DynamoDB Local does not establish managed-service performance and differs in some transaction conflict behavior. Validate material managed-service claims separately. A fixed stock of one product simplifies the experiment; payments, HTTP idempotency and large-scale performance are not investigated.
+
+## Related material
+
+- [Article 001](../../articles/001-black-friday/README.md)
+- [Documentation standards](../../docs/standards/documentation-standards.md)

@@ -1,0 +1,68 @@
+# Experiment plan
+
+Status: Planned. No measurements collected.
+
+## Hypotheses
+
+- H01: Separate read/check/write operations can oversell under a controlled concurrent interleaving.
+- H02: A shared synchronized method can prevent overselling within one JVM when every purchase uses the same lock.
+- H03: Independent JVM locks cannot guarantee consistency across instances accessing the same inventory.
+- H04: A conditional atomic stock decrement prevents overselling, but a failed subsequent order write can leave stock reduced without a new order.
+- H05: A conditional DynamoDB transaction preserves stock and order atomicity across instances, including when the order operation is rejected. Transient technical failures must be counted separately.
+
+## Scenarios
+
+| Scenario | Initial stock | Purchase attempts | Instances | Purpose |
+| --- | ---: | ---: | ---: | --- |
+| A — Last unit | 1 | 2 | 1 or 2 | Expose and fix overselling. |
+| B — Black Friday contention | 10 | 100 | 2 | Verify the final strategy under greater contention. |
+| C — Interrupted purchase | 1 | 1 | 1 | Reject order creation and verify stock consistency. |
+
+## Planned test matrix
+
+The following values are hypotheses, NOT measurements. Orders means new persisted orders for the tested product. Expected successful runs assume no unresolved technical failure; the naive and distributed-lock failure cases require the relevant interleaving.
+
+| Experiment | Strategy | Scenario / instances | Expected final stock | Expected new orders |
+| --- | --- | --- | ---: | ---: |
+| EXP01 | naive | A / 1 | 0 | 2 |
+| EXP02 | local-lock | A / 1 | 0 | 1 |
+| EXP03 | local-lock | A / 2 | 0 | 2 |
+| EXP04a | conditional | A / 2 | 0 | 1 |
+| EXP04b | conditional | C / 1 | 0 | 0 |
+| EXP05a | transactional | A / 2 | 0 | 1 |
+| EXP05b | transactional | B / 2 | 0 | 10 |
+| EXP05c | transactional | C / 1 | 1 | 0 |
+
+## Controlled reproduction
+
+Use JUnit and Java concurrency utilities. CompletableFuture or an executor launches concurrent work; a CyclicBarrier with timeout in test-only coordination can force both naive reads to complete before either writes. Provide sufficient executor capacity; do not wait for two callers inside a single shared synchronized method. For the two-JVM case, direct requests to different instances and coordinate externally if deterministic interleaving is required. A simultaneous client start alone does not prove that both reads occurred before either write. Document actual test instrumentation and its limits; keep it out of normal application execution.
+
+For scenario C, seed a conflicting order ID and force the next attempted order to use that ID through a test fixture. Use a conditional order Put in both strategies. Verify the pre-existing order is unchanged and count only new orders relative to the starting snapshot. This causes a real conditional rejection, not a simulated successful transaction or an artificial post-commit exception.
+
+## Metrics and acceptance criteria
+
+For each run record initial stock, final stock, attempted purchases, successful responses, out-of-stock rejections, technical failures, newly persisted orders and overselling (new orders beyond initial stock). Compare response outcomes with persisted records; a lost response may not mean a failed write.
+
+Three plain-language checks:
+
+1. Did stock remain nonnegative?
+2. Did we avoid selling more units than initially available?
+3. Do remaining units plus new orders equal initial stock?
+
+All three should hold for the transactional strategy. For scenario B, expect ten new orders, zero remaining stock and ninety out-of-stock responses if all requests resolve normally. Record technical failures independently; do not silently count them as inventory rejections. Deliberately failing strategies should demonstrate a violated invariant, not be described as successful fixes.
+
+Total elapsed time may be recorded as contextual information, not a performance ranking. No throughput or latency percentile benchmark.
+
+## Execution and evidence
+
+1. Prepare a clean dedicated dataset and capture initial stock and order IDs.
+2. Configure database environment, strategy and number of instances.
+3. Run the workload and wait for all operations to settle; use explicit timeouts.
+4. Inspect HTTP outcomes and persisted data with consistent reads; count new orders, including all Scan pages.
+5. Record observations and limitations. Reset before the next run.
+
+Start with three independent repetitions per scenario where applicable. Run locally first, then validate relevant scenarios on managed AWS. Keep local and AWS results separate, and do not infer service behavior or performance from an emulator alone.
+
+Record test date/time zone, code commit, runtime/SDK/database versions, configuration, instance count, workload, repetition, actual errors, and deviations. Store sanitized CSV evidence under results/local or results/aws, and selected application/console screenshots and diagrams. Do not publish account identifiers, credentials, private data or confidential materials. Exact run commands, individual experiment records, cost estimates and cleanup verification will be added as the implementation becomes runnable.
+
+All observations and interpretation are pending.
