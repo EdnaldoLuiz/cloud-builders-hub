@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — bootstrap, local persistence, naive sequential purchase behavior and initial REST API validated locally; expanded catalog implemented, validation pending.
+Status: In progress — bootstrap, local persistence, naive sequential purchase behavior, REST API and expanded catalog validated locally; storefront UI, controlled experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -308,7 +308,15 @@ docker compose run --rm -T --no-deps aws-cli
 RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
-Expected: 28 tests, no failures, errors or skips (25 previous plus 1 repository and 2 API tests). New tests check listing multiple products including a sold-out item, current stock in API output, and presence of all four catalog IDs. Seed presence assertions do not require untouched stock for the three additional products. The earlier infrastructure test still requires headphone-001 at stock 1. Local execution is pending.
+Expected: 28 tests, no failures, errors or skips (25 previous plus 1 repository and 2 API tests). New tests check listing multiple products including a sold-out item, current stock in API output, and presence of all four catalog IDs. Seed presence assertions do not require untouched stock for the three additional products. The earlier infrastructure test still requires headphone-001 at stock 1. All 28 tests passed in the local Surefire summaries supplied by the maintainer on 2026-12-08.
+
+#### Catalog validation
+
+- Tested implementation: [`fed7afc`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/fed7afc0df2afd9f1bc718209e5230c40f973329).
+- Environment: previously prepared local Java 25 / DynamoDB Local lab.
+- Surefire reports: application context (1), DynamoDB Local integration (1), product repository (5), order repository (3), naive purchase strategy (4), PurchaseApiTests (11), ApiErrorTests (3). Total: 28 tests, 0 failures, 0 errors, 0 skipped.
+- The API tests confirm the four seeded IDs are present and listing includes current stock and sold-out items.
+- Evidence: maintainer-supplied Surefire report summaries. Final Maven build status, seed command output and repeat-initialization behavior were not included in the supplied excerpt. No managed AWS execution or controlled concurrency experiments were performed.
 
 The experiment plan remains unchanged: use a dedicated clean dataset, capture the tested product's initial stock and order IDs, and count only new orders for that product. No storefront assets, payments, cart, new dependencies or managed AWS resources are introduced in this step.
 
