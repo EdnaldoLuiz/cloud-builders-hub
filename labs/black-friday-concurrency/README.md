@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — bootstrap, local persistence, naive sequential purchase behavior, REST API and expanded catalog validated locally; storefront UI, controlled experiments and managed AWS validation pending.
+Status: In progress — catalog and sequential REST API behavior validated locally; DROP storefront implemented, browser and integration validation pending.
 
 ## Problem and learning objective
 
@@ -57,13 +57,14 @@ Each order represents one purchased unit. A generated unique order ID identifies
 | Method and path | Request | Success |
 | --- | --- | --- |
 | GET /api/products | No body | 200; array of products |
+| GET /api/lab/info | No body | 200; active strategy on the responding server |
 | GET /api/products/{id} | Product ID in path | 200; productId, name, stock |
 | POST /api/orders | JSON: {"productId":"headphone-001"} | 201; orderId, productId, createdAt |
 | GET /api/orders | No body | 200; array of orders |
 
 Errors use a JSON code and message: 400 invalid input, 404 missing product, 409 out of stock, 500 unexpected failure, 503 temporary unavailability or unresolved transaction contention. Do not classify every transaction cancellation as out of stock. Confirm purchases only after persistence succeeds. Ambiguous responses and HTTP request idempotency are acknowledged limitations.
 
-The planned storefront lists products and links to individual purchase pages. A separate experiment monitor displays stock and confirmed orders for the selected product. A visible environment indicator is optional. No frontend framework, public reset endpoint or runtime strategy switch. A separate administrative script prepares dedicated lab data.
+The storefront lists products and links to individual purchase views. A separate experiment monitor displays stock and confirmed orders for the selected product. A visible environment indicator is optional. No frontend framework, public reset endpoint or runtime strategy switch. A separate administrative script prepares dedicated lab data.
 
 ### Technology and configuration
 
@@ -319,6 +320,27 @@ Expected: 28 tests, no failures, errors or skips (25 previous plus 1 repository 
 - Evidence: maintainer-supplied Surefire report summaries. Final Maven build status, seed command output and repeat-initialization behavior were not included in the supplied excerpt. No managed AWS execution or controlled concurrency experiments were performed.
 
 The experiment plan remains unchanged: use a dedicated clean dataset, capture the tested product's initial stock and order IDs, and count only new orders for that product. No storefront assets, payments, cart, new dependencies or managed AWS resources are introduced in this step.
+
+### DROP storefront (steps 5.6.2–5.6.4)
+
+The approved DROP V3 design is served by Spring Boot from static resources. A small hash-based navigation layer preserves the preview's shop, product, orders and experiment views without a frontend framework. CSS, JavaScript modules and WebP assets are local. No CDN, package manager or additional runtime dependencies are required.
+
+The browser calls the existing products and orders API on the same origin. Catalog metadata supplies commercial display names, descriptions, illustrative USD prices and images; stock comes from DynamoDB. The order page lists all persisted lab orders (no authentication). Product illustrations are AI-generated fictional products, not actual manufacturer photography. See the image README.
+
+GET /api/lab/info exposes only the configured strategy on the responding server. It does not change strategy or expose credentials. The monitor captures initial stock and existing order IDs before a run, then compares the selected product's stock and new orders after an explicit evaluation. Both actions require a quiescent dedicated dataset. Separate reads are not atomic; no consistency verdict is shown automatically during a run. Baselines are held in the current tab until reload. Missing baseline order IDs invalidate the comparison. No resets, fake orders, simulated overselling or automatic purchase retries exist in the actual UI.
+
+A purchase is confirmed only after the API returns success. The UI blocks duplicate in-flight submissions within a tab, not across independent clients. Network and technical failures can have unknown outcomes; refresh and inspect persisted data before attempting again.
+
+From the lab directory, with the local database prepared:
+
+```bash
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+./mvnw spring-boot:run
+```
+
+Expected total: 31 tests (28 previous + 3 storefront tests covering HTML, static assets and strategy metadata). Open http://127.0.0.1:8080 in a browser. Verify all four product views, purchase confirmation, sold-out state, shared orders, monitor baseline/evaluation and refresh. Run automated tests before manual purchases: the existing infrastructure test requires headphone-001 at stock 1. For a clean local dataset after manual tests, stop the app, save evidence if needed, and use docker compose down followed by the normal setup commands. This destroys the dedicated in-memory local dataset.
+
+The frontend does not establish concurrency correctness. Controlled experiments, browser validation of the real integration, and managed AWS validation remain pending.
 
 ### Full lab setup (pending)
 
