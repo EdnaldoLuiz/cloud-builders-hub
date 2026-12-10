@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — catalog and sequential REST API behavior validated locally; DROP storefront implemented, browser and integration validation pending.
+Status: In progress — DROP storefront implemented; all 31 automated local tests and executable JAR build passed; live browser validation, controlled experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -338,7 +338,14 @@ RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ./mvnw spring-boot:run
 ```
 
-Expected total: 31 tests (28 previous + 3 storefront tests covering HTML, static assets and strategy metadata). Open http://127.0.0.1:8080 in a browser. Verify all four product views, purchase confirmation, sold-out state, shared orders, monitor baseline/evaluation and refresh. Run automated tests before manual purchases: the existing infrastructure test requires headphone-001 at stock 1. For a clean local dataset after manual tests, stop the app, save evidence if needed, and use docker compose down followed by the normal setup commands. This destroys the dedicated in-memory local dataset.
+Expected total: 31 tests (28 previous + 3 storefront tests covering HTML, static assets and strategy metadata). All 31 passed locally on 2026-12-09. Open http://127.0.0.1:8080 in a browser. Verify all four product views, purchase confirmation, sold-out state, shared orders, monitor baseline/evaluation and refresh. Run automated tests before manual purchases: the existing infrastructure test requires headphone-001 at stock 1. For a clean local dataset after manual tests, stop the app, save evidence if needed, and use docker compose down followed by the normal setup commands. This destroys the dedicated in-memory local dataset.
+
+#### Storefront automated validation
+
+- Tested implementation: [`e0207ad`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/e0207ada02808017bd3a0ebf012ed6f616a73f27).
+- Local environment: Linux, Java 25 and DynamoDB Local. The first build attempt failed because the active JDK did not support release 25. After selecting Java 25, integration tests initially failed with connection refused at 127.0.0.1:8000; the API returned 503 in affected requests. The local database was subsequently made available and the build repeated successfully, without implementation changes.
+- `RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify`: BUILD SUCCESS at 2026-12-09 22:12:55 UTC-03:00; 31 tests, 0 failures, 0 errors, 0 skipped; total 4.774 s; executable JAR generated and repackaged.
+- Evidence: maintainer-supplied terminal excerpts. Automated tests establish static resource availability and API behavior, not execution of browser JavaScript or end-to-end UI behavior. The latter remains pending.
 
 The frontend does not establish concurrency correctness. Controlled experiments, browser validation of the real integration, and managed AWS validation remain pending.
 
