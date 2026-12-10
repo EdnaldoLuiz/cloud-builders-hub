@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — DROP V4.1 merged after maintainer approval; local-lock strategy implemented; updated automated tests, controlled experiments and managed AWS validation pending.
+Status: In progress — DROP V4.1 merged after maintainer approval; local-lock strategy implemented; 37 automated local tests passed and two local-lock instances responded; controlled experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -390,9 +390,18 @@ curl -fsS http://127.0.0.1:8081/api/lab/info
 
 Each should return {"strategy":"local-lock"}. Open either storefront to observe shared inventory and orders. Simply opening two instances or submitting two requests together does not establish deterministic overselling. EXP03 requires independent JVMs and controlled interleaving; its execution harness and measurements remain pending.
 
+#### Local lock validation
+
+- Tested implementation: [`8473283`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/84732832194d83fd48251c34db12d07a6c308b1d).
+- Maintainer-supplied Surefire summaries: application context (1), API errors (3), purchase API (11), storefront (3), DynamoDB Local (1), order repository (3), product repository (5), local-lock strategy (6), naive strategy (4). Total: 37 tests, 0 failures, 0 errors, 0 skipped.
+- The six local-lock tests passed, including the one-JVM concurrent last-unit and multi-unit cases.
+- The initial JAR startup failed because Java 21 was active (class file version 65) while the artifact requires Java 25 (69). After correcting the runtime environment, both localhost:8080 and localhost:8081 returned {"strategy":"local-lock"} at /api/lab/info.
+- Evidence consists of terminal excerpts from the maintainer. The final Maven BUILD SUCCESS line and full process logs were not supplied. The HTTP responses confirm strategy selection, not a controlled cross-JVM race or atomicity between stock and order writes.
+- Formal experiment measurements and managed AWS validation remain pending.
+
 #### Storefront merge record
 
-PR #12 was merged after the maintainer approved V4.1. The supplied 31-test build result was for the earlier V3 implementation. No post-refinement automated report or complete manual UI checklist was supplied, so those results are not assumed. The new 37-test run will revalidate the automated suite on the merged code.
+PR #12 was merged after the maintainer approved V4.1. The supplied 31-test build result was for the earlier V3 implementation. No post-refinement automated report or complete manual UI checklist was supplied, so those results are not assumed. The subsequent 37-test suite passed on the local-lock branch, including the existing storefront resource tests; full manual browser validation remains undocumented.
 
 ### Full lab setup (pending)
 
