@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — local-lock validated with 37 tests and two local instances; conditional strategy implemented; updated tests, controlled experiments and managed AWS validation pending.
+Status: In progress — local-lock validated with 37 tests and two local instances; conditional strategy merged and 47 automated local tests passed; conditional JAR startup confirmation, controlled experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -423,6 +423,14 @@ RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
 Run the new artifact using `LAB_PURCHASE_STRATEGY=conditional` on ports 8080 and 8081 as in step 5.7. Formal EXP04a/EXP04b runs and managed AWS validation remain pending.
+
+#### Conditional strategy validation
+
+- Tested implementation: [`26d7929`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/26d7929f85f805ac5b53688fcfbd6d915ef3b2df).
+- Maintainer-supplied Surefire summaries: application context (1), API errors (3), purchase API (11), storefront (3), DynamoDB Local (1), order repository (3), product repository (8), conditional strategy (7), local-lock strategy (6), naive strategy (4). Total: 47 tests, 0 failures, 0 errors, 0 skipped.
+- All ten new tests passed, including concurrent callers using independent strategy objects and the real duplicate-order conditional PutItem rejection. In the latter test the inventory decreased from one to zero, the existing order remained unchanged, and no new order was persisted.
+- PR #14 was already merged when the evidence was received. This record is carried forward into the next implementation branch.
+- The final Maven build status line and a standalone conditional JAR endpoint response were not supplied. The Spring integration tests exercise the conditional strategy; formal cross-JVM experiment measurements and managed AWS validation remain pending.
 
 ### Full lab setup (pending)
 
