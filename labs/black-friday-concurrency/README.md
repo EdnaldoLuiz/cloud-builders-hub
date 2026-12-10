@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — DROP storefront implemented; all 31 automated local tests and executable JAR build passed; V4.1 visual refinement implemented; post-refinement build, live browser validation, controlled experiments and managed AWS validation pending.
+Status: In progress — DROP V4.1 merged after maintainer approval; local-lock strategy implemented; updated automated tests, controlled experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -95,7 +95,7 @@ Use a PurchaseStrategy interface selected at startup through Spring Boot conditi
 | V4 | conditional | 2 | Atomic decrement conditioned on stock > 0, then separate order write. |
 | V5 | transactional | 2 | TransactWriteItems: conditional decrement and conditional order creation together. |
 
-The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. The naive strategy is implemented; later strategies and experimental validation remain pending.
+The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. The naive and local-lock strategies are implemented; conditional and transactional strategies and controlled experimental validation remain pending.
 
 ## Experiments and evidence
 
@@ -166,7 +166,7 @@ Without the opt-in environment variable, the integration test is skipped and the
 ./mvnw clean verify
 ```
 
-The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive purchase strategy and REST API are implemented; subsequent strategies and UI are still pending.
+The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive and local-lock purchase strategies, REST API and storefront are implemented. Conditional and transactional strategies remain pending.
 
 ```bash
 ./mvnw spring-boot:run
@@ -352,6 +352,47 @@ The maintainer approved a borderless, warm product card layout on a neutral page
 - Evidence: maintainer-supplied terminal excerpts. Automated tests establish static resource availability and API behavior, not execution of browser JavaScript or end-to-end UI behavior. The latter remains pending.
 
 The frontend does not establish concurrency correctness. Controlled experiments, browser validation of the real integration, and managed AWS validation remain pending.
+
+### Local lock strategy (step 5.7)
+
+V2 and V3 use the same `LocalLockPurchaseStrategy` singleton Spring bean. The entire read/check/update/order-write operation is protected by a synchronized instance method. This deliberately serializes all purchases handled by that bean, even for different products. The naive strategy and its default startup configuration remain unchanged. The separate stock and order writes are still not atomic, and other writers or independent application instances are not protected by the monitor.
+
+Six new local integration tests exercise successful purchase, exhausted stock, missing product, sequential last-unit purchase, two concurrent callers for one unit, and twelve callers for three units. The tests use independent synthetic products and clean up their own orders. A start latch outside the synchronized method coordinates callers; bounded waits prevent indefinite blocking. Unexpected technical exceptions fail the test, rather than being counted as stock rejections. These are regression tests, not recorded EXP02/EXP03 measurements.
+
+Expected total: 37 tests (31 previous + 6 local-lock tests), no failures, errors or skips.
+
+```bash
+docker compose up -d dynamodb-local
+docker compose run --rm -T --no-deps aws-cli
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+Use a fresh dedicated local dataset if headphone-001 was already purchased during manual UI validation. Stop both application instances before resetting the in-memory database; docker compose down destroys its contents. Preserve any needed evidence first.
+
+After a successful build, open two terminals in the lab directory with Java 25 active and start the same executable JAR on different ports:
+
+```bash
+# Terminal A (V2 alone, or first instance of V3)
+LAB_PURCHASE_STRATEGY=local-lock java -jar target/black-friday-concurrency-0.0.1-SNAPSHOT.jar --server.port=8080
+```
+
+```bash
+# Terminal B (only for V3)
+LAB_PURCHASE_STRATEGY=local-lock java -jar target/black-friday-concurrency-0.0.1-SNAPSHOT.jar --server.port=8081
+```
+
+Both use the same DynamoDB Local at 127.0.0.1:8000 through the default local profile. Check the strategy on each server:
+
+```bash
+curl -fsS http://127.0.0.1:8080/api/lab/info
+curl -fsS http://127.0.0.1:8081/api/lab/info
+```
+
+Each should return {"strategy":"local-lock"}. Open either storefront to observe shared inventory and orders. Simply opening two instances or submitting two requests together does not establish deterministic overselling. EXP03 requires independent JVMs and controlled interleaving; its execution harness and measurements remain pending.
+
+#### Storefront merge record
+
+PR #12 was merged after the maintainer approved V4.1. The supplied 31-test build result was for the earlier V3 implementation. No post-refinement automated report or complete manual UI checklist was supplied, so those results are not assumed. The new 37-test run will revalidate the automated suite on the merged code.
 
 ### Full lab setup (pending)
 
