@@ -10,6 +10,13 @@ let selectedId = 'headphone-001';
 let generation = 0;
 let purchaseBusy = false;
 let notice = null;
+let ordersOrigin = null;
+let pendingRestore = null;
+const ordersLink = document.querySelector('.bag');
+
+// Browser history navigation and the Orders toggle share the same route handler.
+// Restore after the asynchronous view has rendered, not while it is loading.
+history.scrollRestoration = 'manual';
 
 const path = () => location.hash.slice(1) || 'shop';
 const bind = (id, callback) => {
@@ -88,6 +95,11 @@ async function renderLab(token, action) {
 async function route({ preserveScroll = false, action } = {}) {
     const token = ++generation;
     const current = path();
+    const scrollBeforeRender = window.scrollY;
+    const restore = pendingRestore?.route === current ? pendingRestore : null;
+    if (pendingRestore && !restore) pendingRestore = null;
+    if (current !== 'orders' && !restore) ordersOrigin = null;
+    updateNavigation(current);
     main.innerHTML = '<p role="status">Loading…</p>';
     updateCount(token);
     try {
@@ -128,9 +140,44 @@ async function route({ preserveScroll = false, action } = {}) {
         bind('refresh', () => route({ preserveScroll: true }));
     }
     if (token !== generation) return;
-    if (current === 'deals') document.getElementById('deals')?.scrollIntoView();
-    else if (!preserveScroll) window.scrollTo(0, 0);
+    // Wait for image geometry to settle before restoring a saved scroll position.
+    if (restore || preserveScroll) {
+        const images = [...main.querySelectorAll('img')];
+        await Promise.allSettled(images.map(img => img.decode()));
+        if (token !== generation) return;
+        window.scrollTo(0, restore?.scroll ?? scrollBeforeRender);
+        if (restore && pendingRestore === restore) pendingRestore = null;
+    } else if (current === 'deals') {
+        document.getElementById('deals')?.scrollIntoView();
+    } else {
+        window.scrollTo(0, 0);
+    }
 }
+
+function updateNavigation(current) {
+    const shop = document.getElementById('navShop');
+    const deals = document.getElementById('navDeals');
+    for (const link of [shop, deals, ordersLink]) link.removeAttribute('aria-current');
+    if (current === 'orders') ordersLink.setAttribute('aria-current', 'page');
+    else if (current === 'deals') deals.setAttribute('aria-current', 'location');
+    else if (current === 'shop' || current.startsWith('product/')) shop.setAttribute('aria-current', 'page');
+    ordersLink.setAttribute('aria-label', current === 'orders' ? 'Close orders and return' : 'Open orders');
+}
+
+ordersLink.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    const current = path();
+    if (current === 'orders') {
+        pendingRestore = ordersOrigin ?? { route: 'shop', scroll: 0 };
+        ordersOrigin = null;
+        // Replace the Orders entry so closing it does not reopen it via Back.
+        location.replace('#' + pendingRestore.route);
+    } else {
+        ordersOrigin = { route: current, scroll: window.scrollY };
+        location.hash = 'orders';
+    }
+});
 
 bind('closeZoom', () => document.getElementById('zoomDialog').close());
 window.addEventListener('hashchange', () => route());

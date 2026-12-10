@@ -22,16 +22,17 @@ function productLink(p) {
 }
 
 function card(p, item) {
-    return `<article class="card">
+    return `<article class="card" data-product="${p.id}">
         <a class="card-photo" href="${productLink(p)}"><img src="${p.image}" alt="${p.name}">
             ${item?.stock === 1 ? '<span class="tag">LAST UNIT</span>' : ''}
         </a>
         <div class="card-copy">
             <p class="category">${p.category}</p>
             <h3><a href="${productLink(p)}">${p.name}</a></h3>
-            <p class="card-price">${currency.format(p.price)}</p>
-            ${availability(item?.stock)}
-            <a class="btn" href="${productLink(p)}">View product <span aria-hidden="true">→</span></a>
+            <div class="card-bottom">
+                <div><p class="card-price">${currency.format(p.price)}</p>${availability(item?.stock)}</div>
+                <a class="card-arrow" href="${productLink(p)}" aria-label="View ${p.name}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+            </div>
         </div>
     </article>`;
 }
@@ -50,7 +51,7 @@ export function shopView(products) {
         </a>
     </section>
     <section id="deals"><div class="section-head">
-        <div><p class="eyebrow">Shop the drop</p><h2>Black Friday deals</h2></div>
+        <div><h2>Black Friday deals. <span>Made for every day.</span></h2></div>
         <p>4 selected products</p>
     </div><div class="grid">${catalog.map(p => card(p, items.get(p.id))).join('')}</div>
     <p class="catalog-foot">Prices are illustrative. Availability is read from the lab database.</p></section>`;
@@ -60,7 +61,7 @@ export function detailView(p, item, notice, busy) {
     const stock = item?.stock;
     return `<div class="crumb"><a href="#shop">Shop</a><span>/</span><span>${p.category}</span><span>/</span><span>${p.name}</span></div>
     <section class="product">
-        <div class="gallery"><img src="${p.image}" alt="${p.name}"><span class="tag">BLACK FRIDAY</span>
+        <div class="gallery" data-product="${p.id}"><img src="${p.image}" alt="${p.name}"><span class="tag">BLACK FRIDAY</span>
             <button class="zoom" id="zoom" aria-label="Enlarge product image">${iconZoom}</button>
         </div>
         <div class="info"><p class="eyebrow">The limited drop / ${p.category}</p>

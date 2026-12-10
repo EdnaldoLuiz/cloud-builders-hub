@@ -656,5 +656,498 @@ dialog button {
 
 }
 
+
+/* V4 — warm, borderless product surfaces and a compact storefront header. */
+:root  {
+   --ink:#1d1d1f;
+   --muted:#65656b;
+   --bg:#f5f5f7;
+   --line:#e1e1e5;
+   --orange:#a23c24;
+   
+}
+
+.wrap  {
+   width:min(1240px,calc(100% - 88px));
+   
+}
+
+.nav  {
+   background:#fff;
+   border:0;
+   
+}
+
+.nav .wrap  {
+   height:70px;
+   display:grid;
+   grid-template-columns:1fr auto 1fr;
+   gap:24px;
+   
+}
+
+.logo  {
+   justify-self:start;
+   font-size:35px;
+   letter-spacing:-.085em;
+   
+}
+
+.navlinks  {
+   display:flex;
+   align-items:center;
+   gap:34px;
+   font-size:14px;
+   font-weight:500;
+   
+}
+
+.navlinks a  {
+   padding:10px 0;
+   position:relative;
+   
+}
+
+.navlinks a[aria-current]  {
+   color:var(--ink);
+   font-weight:650;
+   
+}
+
+.navlinks a[aria-current]::after  {
+   content:"";
+   position:absolute;
+   height:3px;
+   width:12px;
+   border-radius:5px;
+   background:#bf4a30;
+   left:calc(50% - 6px);
+   bottom:0;
+   
+}
+
+.bag  {
+   justify-self:end;
+   padding:9px 13px;
+   border-radius:30px;
+   background:#f5f5f7;
+   gap:8px;
+   
+}
+
+.bag:hover  {
+   background:#ebebee;
+   
+}
+
+.count  {
+   background:#fff;
+   min-width:23px;
+   text-align:center;
+   padding:2px 6px;
+   
+}
+
+.promo  {
+   background:#ebe8e5;
+   color:#55514e;
+   padding:11px 14px;
+   font-size:12px;
+   letter-spacing:0;
+   
+}
+
+.promo strong  {
+   color:#a23c24;
+   font-weight:700;
+   
+}
+
+.hero  {
+   margin:28px 0 47px;
+   border-radius:26px;
+   min-height:330px;
+   background:#e8e3dc;
+   
+}
+
+.hero-copy  {
+   padding:48px 46px;
+   
+}
+
+.hero-image:before  {
+   background:linear-gradient(90deg,#e8e3dc,transparent 25%);
+   
+}
+
+.hero-image .tag  {
+   border-radius:18px;
+   padding:8px 12px;
+   
+}
+
+.btn  {
+   border-radius:30px;
+   
+}
+
+.section-head  {
+   align-items:baseline;
+   margin-bottom:21px;
+   
+}
+
+.section-head h2  {
+   font-size:29px;
+   letter-spacing:-.045em;
+   
+}
+
+.section-head h2 span  {
+   color:#69696e;
+   font-weight:600;
+   
+}
+
+.grid  {
+   gap:20px;
+   
+}
+
+.card  {
+   --surface:#eae6e1;
+   border:0;
+   border-radius:24px;
+   background:var(--surface);
+   box-shadow:0 4px 15px #1d1d1f09;
+   position:relative;
+   
+}
+
+.card[data-product="smartwatch-001"]  {
+   --surface:#e5dfda;
+   
+}
+
+.card[data-product="keyboard-001"]  {
+   --surface:#e0dcd9;
+   
+}
+
+.card[data-product="mouse-001"]  {
+   --surface:#e6ded7;
+   
+}
+
+.card:hover  {
+   box-shadow:0 10px 24px #1d1d1f15;
+   transform:translateY(-3px);
+   
+}
+
+.card-photo  {
+   background:var(--surface);
+   
+}
+
+.card-photo img  {
+   aspect-ratio:1/1;
+   object-fit:cover;
+   
+}
+
+.card-photo::after  {
+   content:"";
+   position:absolute;
+   inset:auto 0 0;
+   height:22%;
+   background:linear-gradient(transparent,var(--surface));
+   pointer-events:none;
+   
+}
+
+.card-photo .tag  {
+   z-index:1;
+   top:16px;
+   left:16px;
+   border-radius:20px;
+   background:#fff;
+   color:#a23c24;
+   padding:7px 10px;
+   
+}
+
+.card-copy  {
+   padding:15px 21px 22px;
+   
+}
+
+.category  {
+   font-size:11px;
+   margin-bottom:5px;
+   color:#625c58;
+   
+}
+
+.card h3  {
+   font-size:18px;
+   font-weight:650;
+   margin:0 0 13px;
+   min-height:47px;
+   
+}
+
+.card-bottom  {
+   display:flex;
+   align-items:flex-end;
+   justify-content:space-between;
+   gap:8px;
+   margin-top:auto;
+   
+}
+
+.card-price  {
+   font-size:24px;
+   margin:0 0 4px;
+   
+}
+
+.card .availability  {
+   margin:0;
+   color:#285b40;
+   
+}
+
+.card .availability.low  {
+   color:#a23c24;
+   
+}
+
+.card .availability.empty  {
+   color:#676363;
+   
+}
+
+.card .card-arrow  {
+   flex:none;
+   width:36px;
+   height:36px;
+   border-radius:50%;
+   background:#ffffffb8;
+   display:grid;
+   place-items:center;
+   transition:background .2s;
+   
+}
+
+.card-arrow:hover  {
+   background:white;
+   
+}
+
+.card-arrow svg  {
+   width:18px;
+   height:18px;
+   
+}
+
+.catalog-foot  {
+   padding-top:19px;
+   
+}
+
+.gallery  {
+   border-radius:26px;
+   background:#eae6e1;
+   
+}
+
+.gallery img  {
+   aspect-ratio:1/1;
+   
+}
+
+.gallery .tag  {
+   border-radius:20px;
+   top:18px;
+   left:18px;
+   padding:8px 12px;
+   
+}
+
+.product  {
+   gap:56px;
+   
+}
+
+.info  {
+   padding:17px 0 0;
+   
+}
+
+.info h1  {
+   letter-spacing:-.048em;
+   
+}
+
+.buy  {
+   border-radius:30px;
+   
+}
+
+.panel  {
+   border:0;
+   border-radius:24px;
+   box-shadow:0 4px 15px #1d1d1f09;
+   
+}
+
+.footer  {
+   gap:16px;
+   
+}
+
+@media(max-width:900px) {
+   .wrap {
+  width:calc(100% - 40px)
+}
+ .hero-copy {
+  padding:32px
+}
+ .product {
+  gap:28px
+}
+ .card h3 {
+  min-height:0
+}
+ 
+}
+
+@media(max-width:600px) {
+   .wrap {
+  width:calc(100% - 28px)
+}
+ .nav .wrap {
+  height:62px;
+  gap:8px;
+  grid-template-columns:1fr auto 1fr
+}
+ .logo {
+  font-size:29px
+}
+ .navlinks {
+  gap:10px;
+  font-size:13px
+}
+ .navlinks a:last-child {
+  display:none
+}
+ .bag {
+  padding:6px 9px;
+  font-size:12px;
+  gap:5px
+}
+ .bag .icon {
+  width:16px;
+  height:16px
+}
+ .hero {
+  border-radius:20px;
+  margin:16px 0 29px;
+  min-height:0
+}
+ .hero-copy {
+  padding:30px 22px
+}
+ .hero-image:before {
+  background:linear-gradient(180deg,#e8e3dc,transparent 20%)
+}
+ .section-head h2 {
+  font-size:25px
+}
+ .grid {
+  gap:12px
+}
+ .card {
+  border-radius:18px
+}
+ .card-copy {
+  padding:10px 12px 14px
+}
+ .card h3 {
+  font-size:15px;
+  min-height:39px
+}
+ .card-price {
+  font-size:20px
+}
+ .card .availability {
+  font-size:11px;
+  gap:5px
+}
+ .card .card-arrow {
+  width:28px;
+  height:28px
+}
+ .card-arrow svg {
+  width:15px;
+  height:15px
+}
+ .card-photo .tag {
+  font-size:9px;
+  left:9px;
+  top:9px;
+  padding:5px 8px
+}
+ .gallery {
+  border-radius:20px
+}
+ .product {
+  gap:18px
+}
+ .info {
+  padding:0
+}
+ .panel {
+  border-radius:18px
+}
+ 
+}
+
+
+
+/* V4.1 — edge-to-edge photography and reversible Orders navigation. */
+.gallery  {
+   isolation:isolate;
+   background:#ddd8d0;
+   
+}
+
+.gallery img  {
+   display:block;
+   width:100%;
+   height:auto;
+   aspect-ratio:1/1;
+   object-fit:cover;
+   
+}
+
+.gallery[data-product="headphone-001"] img  {
+   aspect-ratio:auto;
+   object-fit:contain;
+   
+}
+
+.gallery .tag, .gallery .zoom  {
+   z-index:2;
+   
+}
+
+.bag[aria-current="page"]  {
+   background:#e8e8ec;
+   
+}
+
 .controls button:disabled { opacity: .5; cursor: not-allowed; }
 .result.neutral { background: #f5f3f0; color: var(--ink); }

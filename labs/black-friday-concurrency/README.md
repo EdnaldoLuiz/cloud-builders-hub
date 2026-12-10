@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — DROP storefront implemented; all 31 automated local tests and executable JAR build passed; live browser validation, controlled experiments and managed AWS validation pending.
+Status: In progress — DROP storefront implemented; all 31 automated local tests and executable JAR build passed; V4.1 visual refinement implemented; post-refinement build, live browser validation, controlled experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -323,7 +323,7 @@ The experiment plan remains unchanged: use a dedicated clean dataset, capture th
 
 ### DROP storefront (steps 5.6.2–5.6.4)
 
-The approved DROP V3 design is served by Spring Boot from static resources. A small hash-based navigation layer preserves the preview's shop, product, orders and experiment views without a frontend framework. CSS, JavaScript modules and WebP assets are local. No CDN, package manager or additional runtime dependencies are required.
+The approved DROP V4.1 design is served by Spring Boot from static resources. A small hash-based navigation layer preserves the preview's shop, product, orders and experiment views without a frontend framework. CSS, JavaScript modules and WebP assets are local. No CDN, package manager or additional runtime dependencies are required.
 
 The browser calls the existing products and orders API on the same origin. Catalog metadata supplies commercial display names, descriptions, illustrative USD prices and images; stock comes from DynamoDB. The order page lists all persisted lab orders (no authentication). Product illustrations are AI-generated fictional products, not actual manufacturer photography. See the image README.
 
@@ -339,6 +339,10 @@ RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ```
 
 Expected total: 31 tests (28 previous + 3 storefront tests covering HTML, static assets and strategy metadata). All 31 passed locally on 2026-12-09. Open http://127.0.0.1:8080 in a browser. Verify all four product views, purchase confirmation, sold-out state, shared orders, monitor baseline/evaluation and refresh. Run automated tests before manual purchases: the existing infrastructure test requires headphone-001 at stock 1. For a clean local dataset after manual tests, stop the app, save evidence if needed, and use docker compose down followed by the normal setup commands. This destroys the dedicated in-memory local dataset.
+
+#### V4.1 design refinement
+
+The maintainer approved a borderless, warm product card layout on a neutral page background, a compact centered navigation header, a contextual promotional strip and a cropped headphone image without the original top/bottom bands. The Orders link toggles the shared order list and returns to the previous route and scroll position after reloading live data. Direct entry to the Orders route falls back to the shop when closed. The API, strategy and experiment logic remain unchanged. The approved standalone preview used simulated data; only its presentation and navigation refinements were ported. The live implementation requires post-refinement validation; the prior 31-test result below applies to the earlier V3 commit.
 
 #### Storefront automated validation
 
