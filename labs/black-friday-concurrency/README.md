@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — local-lock validated with 37 tests and two local instances; conditional strategy merged and 47 automated local tests passed; conditional JAR startup confirmation, controlled experiments and managed AWS validation pending.
+Status: In progress — all four purchase strategies implemented; 47 prior tests passed; transactional validation, experiment tooling, controlled runs and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -95,7 +95,7 @@ Use a PurchaseStrategy interface selected at startup through Spring Boot conditi
 | V4 | conditional | 2 | Atomic decrement conditioned on stock > 0, then separate order write. |
 | V5 | transactional | 2 | TransactWriteItems: conditional decrement and conditional order creation together. |
 
-The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. The naive, local-lock and conditional strategies are implemented; transactional strategy and controlled experimental validation remain pending.
+The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. All four purchase strategies are implemented; transactional validation and controlled experimental execution remain pending.
 
 ## Experiments and evidence
 
@@ -166,7 +166,7 @@ Without the opt-in environment variable, the integration test is skipped and the
 ./mvnw clean verify
 ```
 
-The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive and local-lock purchase strategies, REST API and storefront are implemented. Transactional strategy remains pending.
+The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. All four purchase strategies, REST API and storefront are implemented.
 
 ```bash
 ./mvnw spring-boot:run
@@ -217,7 +217,7 @@ No purchase strategies, HTTP endpoints or new AWS resources are introduced in th
 
 ### Naive purchase strategy (step 5.4)
 
-The application now has a stable `PurchaseService` that delegates to one startup-selected `PurchaseStrategy`. The only available implementation is `NaivePurchaseStrategy` (V1). The interim default is `naive`; the completed lab will default to `transactional`.
+The application now has a stable `PurchaseService` that delegates to one startup-selected `PurchaseStrategy`. At step 5.4 the only implementation was `NaivePurchaseStrategy` (V1), with an interim default of `naive`. Step 5.9 adds the final strategy and changes the default to `transactional`.
 
 ```bash
 LAB_PURCHASE_STRATEGY=naive ./mvnw spring-boot:run
@@ -431,6 +431,25 @@ Run the new artifact using `LAB_PURCHASE_STRATEGY=conditional` on ports 8080 and
 - All ten new tests passed, including concurrent callers using independent strategy objects and the real duplicate-order conditional PutItem rejection. In the latter test the inventory decreased from one to zero, the existing order remained unchanged, and no new order was persisted.
 - PR #14 was already merged when the evidence was received. This record is carried forward into the next implementation branch.
 - The final Maven build status line and a standalone conditional JAR endpoint response were not supplied. The Spring integration tests exercise the conditional strategy; formal cross-JVM experiment measurements and managed AWS validation remain pending.
+
+### Transactional write strategy (step 5.9)
+
+V5 uses a single TransactWriteItems request in PurchaseTransactionRepository, with a conditional stock decrement (Products) followed by a conditional order Put (Orders). DynamoDB commits both or neither. The existing OrderFactory creates one identity and timestamp per logical purchase; the strategy returns the order only after successful transaction completion. No Spring @Transactional annotation or Java lock is required. All four strategies remain selectable; the application now defaults to transactional as planned.
+
+A fresh UUID client request token is generated once per logical purchase and the exact immutable transaction request is reused for retries. AWS documents a ten-minute idempotency window for identical requests with the same token. This is not HTTP request idempotency: submitting a fresh purchase generates a new order and token. See [TransactWriteItems API](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html) and [transaction behavior](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html).
+
+Cancellation reasons are ordered by operation. Only a product condition failure with no other failing operation becomes 404 (missing product) or 409 (depleted stock), based on ALL_OLD at rejection. An order-ID conflict or unexpected/mixed cancellation remains technical. Explicitly transient transaction cancellations (conflict, throughput or throttling) get at most three application-level attempts with short randomized backoff; the SDK may also retry internally. Exhausted contention and unresolved in-progress outcomes map to 503, never to out of stock. No blind retry of unknown failures, no compensating write, no claim of exactly-once HTTP purchases. The conditional strategy remains unchanged, including its failure mode.
+
+Expected total: 63 tests (47 previous + 7 transactional local integration + 7 transaction repository unit + 1 API error mapping + 1 default strategy assertion). The integration tests reuse the V4 scenarios, including independent strategy objects in one JVM and a real order-ID collision. In the collision case V5 must preserve stock at one, leave the existing order unchanged and persist no new order. Unit tests use a mocked SDK client to verify cancellation classification, bounded retries and unchanged request/token, not to establish DynamoDB service behavior.
+
+With Java 25 active, both older JVMs stopped, no LAB_PURCHASE_STRATEGY override in the test shell, and dedicated local tables prepared:
+
+```bash
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+java -jar target/black-friday-concurrency-0.0.1-SNAPSHOT.jar --server.port=8080
+```
+
+The default /api/lab/info response should be {"strategy":"transactional"}. Explicit LAB_PURCHASE_STRATEGY overrides still allow all previous variants. Formal EXP05a/b/c, actual cross-JVM contention, and managed-service validation remain pending. DynamoDB Local may not reproduce managed transaction conflicts; mocked retry tests are intentionally separate.
 
 ### Full lab setup (pending)
 

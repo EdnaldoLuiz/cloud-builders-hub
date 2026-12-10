@@ -34,6 +34,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return error(HttpStatus.CONFLICT, "OUT_OF_STOCK", "Product is out of stock.");
     }
 
+    @ExceptionHandler(TemporaryPurchaseException.class)
+    public ResponseEntity<ApiError> handleTemporaryPurchase(TemporaryPurchaseException exception) {
+        return unavailable(exception);
+    }
+
     @ExceptionHandler(SdkServiceException.class)
     public ResponseEntity<ApiError> handleServiceFailure(SdkServiceException exception) {
         if (exception.isThrottlingException() || exception.statusCode() == 429
