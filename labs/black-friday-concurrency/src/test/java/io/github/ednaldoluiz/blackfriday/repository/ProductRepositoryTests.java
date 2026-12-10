@@ -1,6 +1,8 @@
 package io.github.ednaldoluiz.blackfriday.repository;
 
 import io.github.ednaldoluiz.blackfriday.model.Product;
+import io.github.ednaldoluiz.blackfriday.exception.OutOfStockException;
+import io.github.ednaldoluiz.blackfriday.exception.ProductNotFoundException;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -97,6 +99,28 @@ class ProductRepositoryTests {
         assertThrows(ConditionalCheckFailedException.class,
                 () -> repository.updateStock(missingProductId, 2));
 
+        assertTrue(repository.findById(missingProductId).isEmpty());
+    }
+
+    @Test
+    void conditionallyDecrementsCurrentStock() {
+        repository.decrementStockIfAvailable(productId);
+        repository.decrementStockIfAvailable(productId);
+        assertEquals(3, repository.findById(productId).orElseThrow().stock());
+    }
+
+    @Test
+    void conditionalDecrementRejectsZeroStock() {
+        repository.updateStock(productId, 0);
+        assertThrows(OutOfStockException.class,
+                () -> repository.decrementStockIfAvailable(productId));
+        assertEquals(0, repository.findById(productId).orElseThrow().stock());
+    }
+
+    @Test
+    void conditionalDecrementDoesNotCreateMissingProduct() {
+        assertThrows(ProductNotFoundException.class,
+                () -> repository.decrementStockIfAvailable(missingProductId));
         assertTrue(repository.findById(missingProductId).isEmpty());
     }
 

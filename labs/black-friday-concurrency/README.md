@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — DROP V4.1 merged after maintainer approval; local-lock strategy implemented; 37 automated local tests passed and two local-lock instances responded; controlled experiments and managed AWS validation pending.
+Status: In progress — local-lock validated with 37 tests and two local instances; conditional strategy implemented; updated tests, controlled experiments and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -95,7 +95,7 @@ Use a PurchaseStrategy interface selected at startup through Spring Boot conditi
 | V4 | conditional | 2 | Atomic decrement conditioned on stock > 0, then separate order write. |
 | V5 | transactional | 2 | TransactWriteItems: conditional decrement and conditional order creation together. |
 
-The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. The naive and local-lock strategies are implemented; conditional and transactional strategies and controlled experimental validation remain pending.
+The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. The naive, local-lock and conditional strategies are implemented; transactional strategy and controlled experimental validation remain pending.
 
 ## Experiments and evidence
 
@@ -166,7 +166,7 @@ Without the opt-in environment variable, the integration test is skipped and the
 ./mvnw clean verify
 ```
 
-The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive and local-lock purchase strategies, REST API and storefront are implemented. Conditional and transactional strategies remain pending.
+The `local` Spring profile is the default and explicitly connects to `http://127.0.0.1:8000` with synthetic credentials and region `us-east-1`. The AWS profile uses the SDK's default credentials and region chains. Select exactly one environment profile. The client is created at startup, but no database request or table creation is triggered by normal application startup. The naive and local-lock purchase strategies, REST API and storefront are implemented. Transactional strategy remains pending.
 
 ```bash
 ./mvnw spring-boot:run
@@ -402,6 +402,27 @@ Each should return {"strategy":"local-lock"}. Open either storefront to observe 
 #### Storefront merge record
 
 PR #12 was merged after the maintainer approved V4.1. The supplied 31-test build result was for the earlier V3 implementation. No post-refinement automated report or complete manual UI checklist was supplied, so those results are not assumed. The subsequent 37-test suite passed on the local-lock branch, including the existing storefront resource tests; full manual browser validation remains undocumented.
+
+### Conditional write strategy (step 5.8)
+
+V4 uses `LAB_PURCHASE_STRATEGY=conditional`. The repository issues a single UpdateItem with:
+
+- ConditionExpression: `attribute_exists(productId) AND #stock > :zero`
+- UpdateExpression: `SET #stock = #stock - :one`
+
+DynamoDB applies the condition and decrement atomically against the current item. No read-modify-write cycle or JVM lock is required. The missing-product guard prevents accidental upsert. On conditional failure, ALL_OLD returns the item at rejection; the repository distinguishes missing product (404), exhausted stock (409), and malformed state (technical failure). See [AWS UpdateItem API](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html) and [concurrent update best practices](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/BestPractices_ImplementingVersionControl.html).
+
+The order is constructed before decrement and saved afterward as a separate conditional PutItem. OrderFactory generates a UUID and timestamp; tests can inject an alternative factory to force a real duplicate ID without exposing a test endpoint. If order creation fails after decrement, the stock is not rolled back. There is no application retry or compensating write. The decrement is not idempotent: SDK retries after ambiguous transport/service failures can consume additional units without additional orders; this limitation must not be confused with overselling. HTTP idempotency remains out of scope. The expected contention outcomes assume no such unresolved technical failure.
+
+Ten new integration tests (three repository tests, seven strategy tests) cover successful decrement, depleted/missing stock, sequential purchases, simultaneous attempts against separate strategy/repository objects sharing DynamoDB Local, and a real duplicate-ID PutItem rejection. The failure test verifies that stock decreases from one to zero while the pre-existing order remains unchanged and no new order is persisted. Separate objects in one JVM are not a two-JVM experiment.
+
+Expected suite: 47 tests (37 previous + 10), zero failures, errors or skips. Stop both previous app instances before building. With Java 25 active and the dedicated local database prepared, run:
+
+```bash
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+Run the new artifact using `LAB_PURCHASE_STRATEGY=conditional` on ports 8080 and 8081 as in step 5.7. Formal EXP04a/EXP04b runs and managed AWS validation remain pending.
 
 ### Full lab setup (pending)
 

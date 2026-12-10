@@ -1,12 +1,16 @@
 package io.github.ednaldoluiz.blackfriday.repository;
 
 import io.github.ednaldoluiz.blackfriday.model.Product;
+import io.github.ednaldoluiz.blackfriday.exception.OutOfStockException;
+import io.github.ednaldoluiz.blackfriday.exception.ProductNotFoundException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
+import software.amazon.awssdk.services.dynamodb.model.ReturnValuesOnConditionCheckFailure;
 
 @Repository
 public class ProductRepository {
@@ -56,6 +60,36 @@ public class ProductRepository {
                 .expressionAttributeValues(Map.of(
                         ":stock", AttributeValue.builder()
                                 .n(Integer.toString(stock)).build())));
+    }
+
+    /**
+     * Atomically decrements the current stock only if the product exists and
+     * has a unit available. No application-side read-modify-write or lock.
+     */
+    public void decrementStockIfAvailable(String productId) {
+        try {
+            dynamoDb.updateItem(request -> request
+                    .tableName(TABLE_NAME)
+                    .key(productKey(productId))
+                    .updateExpression("SET #stock = #stock - :one")
+                    .conditionExpression("attribute_exists(productId) AND #stock > :zero")
+                    .expressionAttributeNames(Map.of("#stock", "stock"))
+                    .expressionAttributeValues(Map.of(
+                            ":one", AttributeValue.builder().n("1").build(),
+                            ":zero", AttributeValue.builder().n("0").build()))
+                    .returnValuesOnConditionCheckFailure(ReturnValuesOnConditionCheckFailure.ALL_OLD));
+        } catch (ConditionalCheckFailedException exception) {
+            // Classify the state at the failed condition, not a later read.
+            if (exception.item().isEmpty()) {
+                throw new ProductNotFoundException(productId);
+            }
+            var stock = exception.item().get("stock");
+            if (stock != null && stock.n() != null && Integer.parseInt(stock.n()) <= 0) {
+                throw new OutOfStockException(productId);
+            }
+            // Invalid item state is a technical failure, not depleted stock.
+            throw exception;
+        }
     }
 
     private Map<String, AttributeValue> productKey(String productId) {
