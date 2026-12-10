@@ -5,7 +5,7 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
 
-  aws-cli:
+  aws-cli: &local-tools
     image: amazon/aws-cli:2.31.0
     profiles: ["tools"]
     entrypoint: ["/bin/sh", "/scripts/init-local.sh"]
@@ -18,3 +18,8 @@ services:
       AWS_MAX_ATTEMPTS: "1"
     volumes:
       - ./scripts/init-local.sh:/scripts/init-local.sh:ro
+      - ./scripts/prepare-experiment.sh:/scripts/prepare-experiment.sh:ro
+
+  experiment-data:
+    <<: *local-tools
+    entrypoint: ["/bin/sh", "/scripts/prepare-experiment.sh"]

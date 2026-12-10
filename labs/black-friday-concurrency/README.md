@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four purchase strategies implemented and 63 automated tests passed; transactional default confirmed; experiment tooling, controlled runs and managed AWS validation pending.
+Status: In progress — all four strategies implemented and validated with 63 tests; transactional default confirmed; experiment data preparation implemented; tooling validation, controlled runs and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -458,6 +458,36 @@ The default /api/lab/info response should be {"strategy":"transactional"}. Expli
 - All seven transactional integration tests passed, including concurrent purchases and the real duplicate-order rejection: stock remained one, the existing order remained unchanged, and no new order was persisted. The seven mock-client tests also passed, covering request/token reuse, retry limits and cancellation classification.
 - The running JAR returned {"strategy":"transactional"} from localhost:8080/api/lab/info. The active runtime initially remained Java 21 despite SDKMAN setting JAVA_HOME to Java 25, because an earlier PATH entry selected Java 21. The maintainer corrected the shell configuration and confirmed Amazon Corretto 25 in a clean shell.
 - Evidence: maintainer-supplied terminal excerpts. The final Maven BUILD SUCCESS line was not supplied. These are regression tests and startup checks, not formal experiment measurements or managed-service validation.
+
+### Experiment data preparation (step 5.10.1)
+
+The local-only `experiment-data` Compose tool prepares the dedicated `headphone-001` dataset without dropping tables or resetting other catalog products. It uses the existing pinned AWS CLI image, dummy credentials and fixed internal DynamoDB Local endpoint. It is not an HTTP endpoint and does not accept a managed AWS endpoint.
+
+Stop **all** application instances and test/workload processes before resetting or taking a baseline. Preserve any needed evidence first. The tool deletes all existing orders belonging to headphone-001 and sets only that product's stock. It does not change other product attributes, other products or their orders. Reset is not atomic: if interrupted, keep writers stopped and run the same preparation again. A missing seed product or unsupported order ID causes refusal before deletion; conditional deletes prevent removal of an order whose product no longer matches.
+
+From the lab directory:
+
+```bash
+docker compose up -d dynamodb-local
+docker compose run --rm -T --no-deps aws-cli
+docker compose run --rm -T --no-deps experiment-data inspect
+docker compose run --rm -T --no-deps experiment-data A --confirm-reset
+docker compose run --rm -T --no-deps experiment-data B --confirm-reset
+docker compose run --rm -T --no-deps experiment-data C --confirm-reset
+docker compose run --rm -T --no-deps experiment-data A --confirm-reset
+```
+
+| Scenario | Stock | Existing orders for headphone-001 |
+| --- | ---: | --- |
+| A | 1 | 0 |
+| B | 10 | 0 |
+| C | 1 | 1 (experiment-collision-headphone-001) |
+
+C seeds a deterministic existing order with timestamp 2026-01-01T00:00:00Z. Its ID must be reused only by the upcoming test-only collision fixture. The existing order belongs to the baseline, not the new orders. Preparing C does not itself trigger a purchase or a failure. A later A/B reset removes that fixture. The normal aws-cli initialization still preserves existing inventory and orders.
+
+The tool scans all pages with consistent reads, verifies the prepared stock and order IDs, and prints the product and target order records. Use inspect for read-only checks while writers are idle. Preparation output is not experiment evidence until a workload has run and final state is collected. Expected final state after the sample commands is A (stock one, no target orders), suitable for the existing 63-test suite.
+
+Validate the three scenario outputs, rerun a scenario to check repeatability, and verify another product and its orders remain unchanged. The script has not yet been executed against the maintainer's local Docker environment. Managed AWS data preparation, concurrency workload, deterministic coordination and result collection will be added separately.
 
 ### Full lab setup (pending)
 
