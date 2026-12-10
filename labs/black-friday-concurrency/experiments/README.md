@@ -65,4 +65,6 @@ Start with three independent repetitions per scenario where applicable. Run loca
 
 Record test date/time zone, code commit, runtime/SDK/database versions, configuration, instance count, workload, repetition, actual errors, and deviations. Store sanitized CSV evidence under results/local or results/aws, and selected application/console screenshots and diagrams. Do not publish account identifiers, credentials, private data or confidential materials. Exact run commands, individual experiment records, cost estimates and cleanup verification will be added as the implementation becomes runnable.
 
+Local-lock implementation (V2/V3) is available as a synchronized singleton method selected at startup. Six regression tests passed, including simultaneous caller starts outside the monitor, checking persisted orders and stock in one JVM. The README documents two independent JVMs on ports 8080/8081 sharing DynamoDB Local. Both local endpoints (8080 and 8081) returned the local-lock strategy in maintainer-supplied terminal evidence. Regression tests and startup checks are not EXP02/EXP03 measurements; deterministic cross-JVM coordination and formal runs remain pending.
+
 All observations and interpretation are pending.
