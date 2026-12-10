@@ -1,6 +1,7 @@
 package io.github.ednaldoluiz.blackfriday.controller;
 
 import io.github.ednaldoluiz.blackfriday.exception.GlobalExceptionHandler;
+import io.github.ednaldoluiz.blackfriday.exception.TemporaryPurchaseException;
 import io.github.ednaldoluiz.blackfriday.service.OrderService;
 import io.github.ednaldoluiz.blackfriday.service.PurchaseService;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +52,18 @@ class ApiErrorTests {
                         .content("{\"productId\":\"test\"}"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+    }
+
+    @Test
+    void mapsUnresolvedTransactionContentionTo503() throws Exception {
+        when(purchases.purchase("test")).thenThrow(
+                new TemporaryPurchaseException("private detail", new IllegalStateException()));
+
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productId\":\"test\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").value("Service temporarily unavailable."));
     }
 
     @Test
