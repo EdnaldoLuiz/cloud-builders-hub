@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four purchase strategies implemented; 47 prior tests passed; transactional validation, experiment tooling, controlled runs and managed AWS validation pending.
+Status: In progress — all four purchase strategies implemented and 63 automated tests passed; transactional default confirmed; experiment tooling, controlled runs and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -95,7 +95,7 @@ Use a PurchaseStrategy interface selected at startup through Spring Boot conditi
 | V4 | conditional | 2 | Atomic decrement conditioned on stock > 0, then separate order write. |
 | V5 | transactional | 2 | TransactWriteItems: conditional decrement and conditional order creation together. |
 
-The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. All four purchase strategies are implemented; transactional validation and controlled experimental execution remain pending.
+The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. All four purchase strategies are implemented and have passed local regression tests; controlled experimental execution remains pending.
 
 ## Experiments and evidence
 
@@ -450,6 +450,14 @@ java -jar target/black-friday-concurrency-0.0.1-SNAPSHOT.jar --server.port=8080
 ```
 
 The default /api/lab/info response should be {"strategy":"transactional"}. Explicit LAB_PURCHASE_STRATEGY overrides still allow all previous variants. Formal EXP05a/b/c, actual cross-JVM contention, and managed-service validation remain pending. DynamoDB Local may not reproduce managed transaction conflicts; mocked retry tests are intentionally separate.
+
+#### Transactional strategy validation
+
+- Tested implementation: [`52fbfea`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/52fbfead9bcae943d60b0ea520a41173b671505d).
+- Maintainer-supplied Surefire summaries: application context (2), API errors (4), purchase API (11), storefront (3), DynamoDB Local (1), order repository (3), product repository (8), purchase transaction repository (7), conditional strategy (7), local-lock strategy (6), naive strategy (4), transactional strategy (7). Total: 63 tests, 0 failures, 0 errors, 0 skipped.
+- All seven transactional integration tests passed, including concurrent purchases and the real duplicate-order rejection: stock remained one, the existing order remained unchanged, and no new order was persisted. The seven mock-client tests also passed, covering request/token reuse, retry limits and cancellation classification.
+- The running JAR returned {"strategy":"transactional"} from localhost:8080/api/lab/info. The active runtime initially remained Java 21 despite SDKMAN setting JAVA_HOME to Java 25, because an earlier PATH entry selected Java 21. The maintainer corrected the shell configuration and confirmed Amazon Corretto 25 in a clean shell.
+- Evidence: maintainer-supplied terminal excerpts. The final Maven BUILD SUCCESS line was not supplied. These are regression tests and startup checks, not formal experiment measurements or managed-service validation.
 
 ### Full lab setup (pending)
 
