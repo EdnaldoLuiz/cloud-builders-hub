@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four purchase strategies validated; local data preparation verified; concurrent HTTP runner implemented; runner validation, deterministic coordination, evidence collection and managed AWS execution pending.
+Status: In progress — all four purchase strategies, local data preparation and concurrent runner validated; controlled interleaving and collision fixtures validated (76 tests and four controlled smoke runs); evidence tooling, formal runs and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -536,6 +536,74 @@ Expect two client attempts, normally one HTTP 201 with an order ID and one HTTP 
 Preflight has a ten-second full-response wait per server, connect timeout three seconds, request timeout fifteen seconds, readiness timeout ten seconds and a common thirty-second workload deadline. An incomplete workload or unexpected worker exception aborts the manual run, rather than inventing missing outcomes; cancellation does not guarantee server-side termination. Stop writers and wait for quiescence before inspecting/resetting. If a technical result or aborted run occurs, reconcile persisted data before another run.
 
 After the smoke test, stop both JVMs and inspect with `docker compose run --rm -T --no-deps experiment-data inspect`. Expected stock 0, one new order if both calls completed normally. Restore A before further regression testing. These are smoke checks of the runner, not formal EXP05a repetitions. The start gate does not enforce the read/write interleaving needed for EXP01/EXP03. Scenario C injection and persisted-state evidence/CSV are subsequent steps. Managed endpoints are not supported by this initial runner.
+
+#### Concurrent HTTP runner validation
+
+- Tested implementation: [`0752832`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/0752832c515fd896a73607d8b98a144eaf01d691).
+- Maintainer-supplied Surefire reports: 71 automated tests (63 prior + 8 runner tests), 0 failures, 0 errors, 0 skipped. The separately selected manual ConcurrentPurchaseRun also passed (1 test, 0 failures/errors/skips, BUILD SUCCESS).
+- Manual local transactional smoke workload started at 2026-12-11T01:16:32.773450067Z (2026-12-10 22:16:32 Recife). Two attempts were sent to ports 8080 and 8081; port 8080 returned HTTP 409 OUT_OF_STOCK, port 8081 returned HTTP 201 CONFIRMED. Summary: 2 attempted, 1 confirmed, 1 stock rejection, 0 technical failures.
+- Post-workload consistent database inspection returned stock 0 and exactly one order for headphone-001. The persisted order ID (1976ae16-3669-472d-b25a-c0b3ebf2f94a) exactly matched the HTTP confirmation; createdAt was 2026-12-11T01:16:32.834562818Z. The expected scenario A baseline is stock 1 and no orders; a separate immediately preceding baseline snapshot was not supplied for this workload.
+- Manual Maven execution completed at 2026-12-10T22:16:33-03:00 (total build time 1.969 s). The Guice Unsafe deprecation warning did not prevent success. Automated reports were supplied separately; the automated build's final Maven status line was not included.
+- PR #17 was already merged when the final evidence arrived; this record is carried into the next branch. This is a smoke test, not a formal EXP05a repetition, a deterministic read/write interleaving, or a managed DynamoDB measurement.
+
+### Controlled interleaving and collision fixtures (step 5.10.3)
+
+ControlledInterleavingRun starts the real Spring application in one or two independent child JVMs using the Surefire test classpath. The normal executable JAR and production source are unchanged. The child uses the local profile and loopback binding, with explicit test-only primary beans. It prints its PID and port after startup; logs remain under target/controlled-*. The parent shuts down the children before final consistent database inspection.
+
+For EXP01 and EXP03, the primary ProductRepository fixture intercepts updateStock immediately before the real write. Both unmodified strategies have already performed their consistent read and availability check. Their absolute write argument zero establishes that each observed stock one. A one-shot external loopback TCP barrier checks both arrivals, their expected server ports and observed stock before releasing both real writes. It does not fabricate reads, modify stock values or inject an artificial purchase success. Invalid arrivals do not release writers; timeouts or partial network release invalidate the run. EXP02 uses the ordinary concurrent runner: a barrier inside the same JVM's synchronized method would prevent the second caller from reaching it.
+
+For EXP04b and EXP05c, a test-only primary OrderFactory returns the existing collision ID with a different timestamp. The real conditional Put or transaction rejects the duplicate. The harness checks HTTP 500 INTERNAL_ERROR, the SDK rejection class in the child log, final stock and the unchanged original order. No mocked database or synthetic rollback.
+
+Five automated tests cover same/distinct-port barrier release, invalid arrivals and controlled plans. Expected default suite: 76 tests (71 prior + 5). The manual entry point is outside default Surefire discovery and requires explicit confirmation. Use Java 25, local DynamoDB running and **all other writers and application instances stopped**. Preserve evidence before resetting.
+
+```bash
+docker compose run --rm -T --no-deps experiment-data A --confirm-reset
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+For the four initial controlled smoke validations:
+
+```bash
+for experiment in EXP01 EXP03 EXP04b EXP05c; do
+  case "$experiment" in
+    EXP01|EXP03) scenario=A ;;
+    *) scenario=C ;;
+  esac
+  docker compose run --rm -T --no-deps experiment-data "$scenario" --confirm-reset || break
+  ./mvnw -Dtest=ControlledInterleavingRun -Dlab.controlled.confirm=true \
+    -Dlab.controlled.experiment="$experiment" \
+    -Djdk.httpclient.enableAllMethodRetry=false -Djdk.httpclient.disableRetryConnect=true test || break
+done
+```
+
+| Experiment | Child JVMs | Fixture | Expected stock | Expected new orders | Expected HTTP |
+| --- | ---: | --- | ---: | ---: | --- |
+| EXP01 | 1 | Read barrier | 0 | 2 | 2 x 201 |
+| EXP03 | 2 | Read barrier | 0 | 2 | 2 x 201 |
+| EXP04b | 1 | Collision | 0 | 0 | 1 x 500 |
+| EXP05c | 1 | Collision | 1 | 0 | 1 x 500 |
+
+The harness verifies the exact initial stock and baseline order list, prints BASELINE, CONTROLLED_READY (one per child), READ_BARRIER (where applicable), HTTP outcomes, FINAL, PERSISTED and CONTROLLED_RESULT on success. Confirmed order IDs must match new persisted IDs in barrier runs. The collision baseline does not count as a new order. Stop on any failure and reconcile the database before resetting; never start another run with uncertain child termination. Restore A before later regression testing.
+
+Child startup waits up to 45 seconds per JVM; socket and workload waits are bounded. Forced termination fails the run. These are smoke validations, not three formal repetitions or a benchmark. The instrumentation is absent from the production JAR and local-only. Structured evidence/CSV, complete matrix automation and managed validation remain subsequent work.
+
+#### Controlled reproduction validation
+
+- Tested implementation: [`00a811b`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/00a811b7189f03a9d13898f7146b70a526b69f42).
+- Full regression: 76 tests, zero failures, errors or skips, BUILD SUCCESS; executable JAR repackaged successfully. Maven total time 8.420 s, completed 2026-12-10T22:32:20-03:00.
+- All four explicitly selected smoke runs passed (one JUnit test each, BUILD SUCCESS). Baselines were independently read before starting child JVMs. Results below are actual local smoke observations, not the formal three-repetition dataset.
+
+| Experiment | Start UTC | JVM PID(s) / port(s) | Initial stock | Baseline orders | Attempts | HTTP 201 | HTTP 409 | HTTP 500 | Final stock | New orders | Oversold units | Inventory balance |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| EXP01 | 2026-12-11T01:33:11.667219086Z | 1748095 / 8080 | 1 | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 1 | violated |
+| EXP03 | 2026-12-11T01:33:25.165618297Z | 1749081 / 8080; 1749226 / 8081 | 1 | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 1 | violated |
+| EXP04b | 2026-12-11T01:33:38.482108642Z | 1750218 / 8080 | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | violated |
+| EXP05c | 2026-12-11T01:33:49.937031687Z | 1751796 / 8080 | 1 | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | preserved |
+
+- EXP01 barrier recorded two arrivals on port 8080, both observing stock 1. HTTP 201 order IDs matched persisted IDs: 822d01f6-1fbe-494f-86bf-0f15d0cc3ded and d8f8a229-4294-4f39-abb5-dbdba90bbe15.
+- EXP03 barrier recorded port 8081 and port 8080, both observing stock 1, before either write. HTTP 201 order IDs matched persisted IDs: 9d1b5c37-04b2-404b-9d2a-cb5aa389de21 and b303fe86-781e-4967-a640-dfbea5d78087.
+- EXP04b and EXP05c returned the expected HTTP 500 INTERNAL_ERROR (one deliberately induced technical failure per run). The reserved order experiment-collision-headphone-001 retained its original product and timestamp 2026-01-01T00:00:00Z in both runs. The passing harness also checks the corresponding SDK rejection in child logs; raw child log files were not supplied independently.
+- Each run ended with CONTROLLED_RESULT verified. No unexpected technical failures were reported. Evidence consists of maintainer-provided terminal output; these runs do not establish natural race frequency, managed AWS behavior, performance or formal repeatability. The remaining matrix scenarios and formal repetitions will be collected separately.
 
 ### Full lab setup (pending)
 
