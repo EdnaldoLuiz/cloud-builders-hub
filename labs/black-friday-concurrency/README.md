@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four purchase strategies validated; local data preparation verified; concurrent HTTP runner implemented; runner validation, deterministic coordination, evidence collection and managed AWS execution pending.
+Status: In progress — all four purchase strategies validated; local data preparation verified; concurrent HTTP runner validated with 71 automated tests and a two-server smoke workload; deterministic coordination, evidence collection and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -536,6 +536,15 @@ Expect two client attempts, normally one HTTP 201 with an order ID and one HTTP 
 Preflight has a ten-second full-response wait per server, connect timeout three seconds, request timeout fifteen seconds, readiness timeout ten seconds and a common thirty-second workload deadline. An incomplete workload or unexpected worker exception aborts the manual run, rather than inventing missing outcomes; cancellation does not guarantee server-side termination. Stop writers and wait for quiescence before inspecting/resetting. If a technical result or aborted run occurs, reconcile persisted data before another run.
 
 After the smoke test, stop both JVMs and inspect with `docker compose run --rm -T --no-deps experiment-data inspect`. Expected stock 0, one new order if both calls completed normally. Restore A before further regression testing. These are smoke checks of the runner, not formal EXP05a repetitions. The start gate does not enforce the read/write interleaving needed for EXP01/EXP03. Scenario C injection and persisted-state evidence/CSV are subsequent steps. Managed endpoints are not supported by this initial runner.
+
+#### Concurrent HTTP runner validation
+
+- Tested implementation: [`0752832`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/0752832c515fd896a73607d8b98a144eaf01d691).
+- Maintainer-supplied Surefire reports: 71 automated tests (63 prior + 8 runner tests), 0 failures, 0 errors, 0 skipped. The separately selected manual ConcurrentPurchaseRun also passed (1 test, 0 failures/errors/skips, BUILD SUCCESS).
+- Manual local transactional smoke workload started at 2026-12-11T01:16:32.773450067Z (2026-12-10 22:16:32 Recife). Two attempts were sent to ports 8080 and 8081; port 8080 returned HTTP 409 OUT_OF_STOCK, port 8081 returned HTTP 201 CONFIRMED. Summary: 2 attempted, 1 confirmed, 1 stock rejection, 0 technical failures.
+- Post-workload consistent database inspection returned stock 0 and exactly one order for headphone-001. The persisted order ID (1976ae16-3669-472d-b25a-c0b3ebf2f94a) exactly matched the HTTP confirmation; createdAt was 2026-12-11T01:16:32.834562818Z. The expected scenario A baseline is stock 1 and no orders; a separate immediately preceding baseline snapshot was not supplied for this workload.
+- Manual Maven execution completed at 2026-12-10T22:16:33-03:00 (total build time 1.969 s). The Guice Unsafe deprecation warning did not prevent success. Automated reports were supplied separately; the automated build's final Maven status line was not included.
+- PR #17 was already merged when the final evidence arrived; this record is carried into the next branch. This is a smoke test, not a formal EXP05a repetition, a deterministic read/write interleaving, or a managed DynamoDB measurement.
 
 ### Full lab setup (pending)
 
