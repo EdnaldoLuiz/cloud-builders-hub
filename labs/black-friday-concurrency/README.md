@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; smoke validation, formal runs and managed AWS execution pending.
+Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; eight-plan smoke matrix validated; full regression evidence, formal runs and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -628,6 +628,27 @@ bash scripts/run-experiment-matrix.sh --confirm-reset 3
 Each batch creates a new directory under target/experiment-evidence (ignored build output). Keep a copy outside target before running Maven clean. The script captures the Git commit, UTC start, runtime, configured SDK BOM and image tags, running database image ID, CLI image ID and Docker/Maven wrapper metadata. The summary contains observed HTTP counts, baseline/final stock/order counts, new orders, overselling and three independent invariants. Expected deliberately induced technical failures remain separate from stock rejections. Expected-outcome match is not equivalent to inventory consistency: the unsafe experiments can pass the hypothesis while violating invariants.
 
 Each run directory contains summary.csv, attempts.csv, orders.csv (before/after), barrier.csv (header only for uninstrumented runs), prepare.log, run.log, child server logs and status.txt. CSV uses UTF-8 and escapes commas, quotes and line breaks. The batch summary aggregates completed runs; a divergent but completed observation is written in its own directory before assertion failure. An aborted run may lack a summary and retains the available logs; no missing result is fabricated. Stop on failure, reconcile persisted state and inspect the child processes before another reset. Do not silently rerun until results match. Batch status is COMPLETE only after all selected runs finish successfully. The CSVs are not automatically committed; review and copy sanitized evidence to experiments/results/local in the formal execution stage. Raw logs and absolute local paths must not be published unreviewed. No performance benchmark or managed AWS support.
+
+#### Full-matrix smoke validation
+
+- Tested implementation: [`4ee60dc`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/4ee60dc68ea7ff5ab46fc669925b9f709a933585).
+- Batch: smoke-20261211T014741Z-fsFAWG, one repetition per plan, local environment, Java runtime 25.0.5.1+2-LTS, Spring Boot 4.0.10. UTC start recorded in batch identifier; last manual build completed 2026-12-10T22:49:12-03:00.
+- Maintainer-supplied terminal output includes all eight passing manual JUnit runs, eight BUILD SUCCESS markers, MATRIX_COMPLETE and the eight-row aggregate CSV.
+
+| Experiment | JVMs | Initial stock | Baseline orders | Attempts | Confirmed | Stock rejections | Technical failures | Final stock | New orders | Oversold units | Inventory balance |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| EXP01 | 1 | 1 | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 1 | violated |
+| EXP02 | 1 | 1 | 0 | 2 | 1 | 1 | 0 | 0 | 1 | 0 | preserved |
+| EXP03 | 2 | 1 | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 1 | violated |
+| EXP04a | 2 | 1 | 0 | 2 | 1 | 1 | 0 | 0 | 1 | 0 | preserved |
+| EXP04b | 1 | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | violated |
+| EXP05a | 2 | 1 | 0 | 2 | 1 | 1 | 0 | 0 | 1 | 0 | preserved |
+| EXP05b | 2 | 10 | 0 | 100 | 10 | 90 | 0 | 0 | 10 | 0 | preserved |
+| EXP05c | 1 | 1 | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | preserved |
+
+- Totals across independent runs: 112 attempts, 17 confirmations, 93 explicit stock rejections, two expected collision-related HTTP 500 failures, zero unexpected technical failures, 12 child JVM starts. All eight rows report nonnegative stock, unchanged baseline, matching confirmed/persisted order IDs and expected-outcome match.
+- EXP05b assigned 50 attempts to each port; all ten confirmations happened on port 8080 in this run. This does not establish fairness or performance differences.
+- The aggregate CSV was visible in terminal output; individual CSV files, environment.txt and child logs were not separately supplied for inspection. Full 81-test regression evidence remains pending. Keep this batch separate from formal repetitions; no managed AWS measurements or performance claims.
 
 ### Full lab setup (pending)
 
