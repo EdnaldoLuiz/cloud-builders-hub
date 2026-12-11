@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; eight-plan smoke matrix validated; full regression evidence, formal runs and managed AWS execution pending.
+Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; eight-plan smoke matrix and 81 automated tests validated; final local documentation, formal runs and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -648,7 +648,7 @@ Each run directory contains summary.csv, attempts.csv, orders.csv (before/after)
 
 - Totals across independent runs: 112 attempts, 17 confirmations, 93 explicit stock rejections, two expected collision-related HTTP 500 failures, zero unexpected technical failures, 12 child JVM starts. All eight rows report nonnegative stock, unchanged baseline, matching confirmed/persisted order IDs and expected-outcome match.
 - EXP05b assigned 50 attempts to each port; all ten confirmations happened on port 8080 in this run. This does not establish fairness or performance differences.
-- The aggregate CSV was visible in terminal output; individual CSV files, environment.txt and child logs were not separately supplied for inspection. Full 81-test regression evidence remains pending. Keep this batch separate from formal repetitions; no managed AWS measurements or performance claims.
+- The aggregate CSV was visible in terminal output; individual CSV files, environment.txt and child logs were not separately supplied for inspection. Maintainer-supplied Surefire reports confirm 81 automated tests (76 previous + 5 ExperimentEvidenceTests), zero failures, errors or skips. The separate ControlledInterleavingRun report is the last manual execution and is excluded from the automated count. The automated build's final Maven status line was not supplied; all eight manual matrix builds reported BUILD SUCCESS. Keep this batch separate from formal repetitions; no managed AWS measurements or performance claims.
 
 ### Full lab setup (pending)
 
