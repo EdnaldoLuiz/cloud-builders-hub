@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four purchase strategies, local data preparation and concurrent runner validated; controlled interleaving and collision fixtures implemented; validation, evidence collection and managed AWS execution pending.
+Status: In progress — all four purchase strategies, local data preparation and concurrent runner validated; controlled interleaving and collision fixtures validated (76 tests and four controlled smoke runs); evidence tooling, formal runs and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -586,6 +586,24 @@ done
 The harness verifies the exact initial stock and baseline order list, prints BASELINE, CONTROLLED_READY (one per child), READ_BARRIER (where applicable), HTTP outcomes, FINAL, PERSISTED and CONTROLLED_RESULT on success. Confirmed order IDs must match new persisted IDs in barrier runs. The collision baseline does not count as a new order. Stop on any failure and reconcile the database before resetting; never start another run with uncertain child termination. Restore A before later regression testing.
 
 Child startup waits up to 45 seconds per JVM; socket and workload waits are bounded. Forced termination fails the run. These are smoke validations, not three formal repetitions or a benchmark. The instrumentation is absent from the production JAR and local-only. Structured evidence/CSV, complete matrix automation and managed validation remain subsequent work.
+
+#### Controlled reproduction validation
+
+- Tested implementation: [`00a811b`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/00a811b7189f03a9d13898f7146b70a526b69f42).
+- Full regression: 76 tests, zero failures, errors or skips, BUILD SUCCESS; executable JAR repackaged successfully. Maven total time 8.420 s, completed 2026-12-10T22:32:20-03:00.
+- All four explicitly selected smoke runs passed (one JUnit test each, BUILD SUCCESS). Baselines were independently read before starting child JVMs. Results below are actual local smoke observations, not the formal three-repetition dataset.
+
+| Experiment | Start UTC | JVM PID(s) / port(s) | Initial stock | Baseline orders | Attempts | HTTP 201 | HTTP 409 | HTTP 500 | Final stock | New orders | Oversold units | Inventory balance |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| EXP01 | 2026-12-11T01:33:11.667219086Z | 1748095 / 8080 | 1 | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 1 | violated |
+| EXP03 | 2026-12-11T01:33:25.165618297Z | 1749081 / 8080; 1749226 / 8081 | 1 | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 1 | violated |
+| EXP04b | 2026-12-11T01:33:38.482108642Z | 1750218 / 8080 | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | violated |
+| EXP05c | 2026-12-11T01:33:49.937031687Z | 1751796 / 8080 | 1 | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | preserved |
+
+- EXP01 barrier recorded two arrivals on port 8080, both observing stock 1. HTTP 201 order IDs matched persisted IDs: 822d01f6-1fbe-494f-86bf-0f15d0cc3ded and d8f8a229-4294-4f39-abb5-dbdba90bbe15.
+- EXP03 barrier recorded port 8081 and port 8080, both observing stock 1, before either write. HTTP 201 order IDs matched persisted IDs: 9d1b5c37-04b2-404b-9d2a-cb5aa389de21 and b303fe86-781e-4967-a640-dfbea5d78087.
+- EXP04b and EXP05c returned the expected HTTP 500 INTERNAL_ERROR (one deliberately induced technical failure per run). The reserved order experiment-collision-headphone-001 retained its original product and timestamp 2026-01-01T00:00:00Z in both runs. The passing harness also checks the corresponding SDK rejection in child logs; raw child log files were not supplied independently.
+- Each run ended with CONTROLLED_RESULT verified. No unexpected technical failures were reported. Evidence consists of maintainer-provided terminal output; these runs do not establish natural race frequency, managed AWS behavior, performance or formal repeatability. The remaining matrix scenarios and formal repetitions will be collected separately.
 
 ### Full lab setup (pending)
 
