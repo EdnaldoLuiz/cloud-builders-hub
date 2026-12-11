@@ -26,7 +26,9 @@ public final class ControlledServer {
         String mode = args[2];
         int barrierPort = Integer.parseInt(args[3]);
         validate(strategy, port, mode, barrierPort);
-        var app = new SpringApplication(BlackFridayConcurrencyApplication.class, Fixtures.class);
+        var app = mode.equals("none")
+                ? new SpringApplication(BlackFridayConcurrencyApplication.class)
+                : new SpringApplication(BlackFridayConcurrencyApplication.class, Fixtures.class);
         app.run("--spring.profiles.active=local", "--server.address=127.0.0.1",
                 "--server.port=" + port, "--lab.purchase-strategy=" + strategy,
                 "--lab.controlled.mode=" + mode, "--lab.controlled.barrier-port=" + barrierPort,
@@ -39,6 +41,8 @@ public final class ControlledServer {
             throw new IllegalArgumentException("Invalid application port");
         }
         boolean valid = switch (mode) {
+            case "none" -> ("local-lock".equals(strategy) || "conditional".equals(strategy)
+                    || "transactional".equals(strategy)) && barrierPort == 0;
             case "barrier" -> ("naive".equals(strategy) || "local-lock".equals(strategy))
                     && barrierPort > 0 && barrierPort <= 65535 && barrierPort != port;
             case "collision" -> ("conditional".equals(strategy) || "transactional".equals(strategy))

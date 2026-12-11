@@ -73,7 +73,8 @@ class ReadBarrierTests {
     @Test
     void restrictsControlledPlansAndFixtureModes() {
         assertEquals(List.of(8080, 8081), ControlledInterleavingRun.Plan.from("EXP03").ports());
-        assertThrows(IllegalArgumentException.class, () -> ControlledInterleavingRun.Plan.from("EXP02"));
+        assertEquals("none", ControlledInterleavingRun.Plan.from("EXP02").mode());
+        assertEquals(List.of(8080), ControlledInterleavingRun.Plan.from("EXP02").ports());
         assertThrows(IllegalArgumentException.class, () -> ControlledServer.validate("transactional", 8080, "barrier", 9000));
         assertThrows(IllegalArgumentException.class, () -> ControlledServer.validate("naive", 8080, "collision", 0));
         assertThrows(IllegalArgumentException.class, () -> ControlledServer.validate("local-lock", 8080, "barrier", 8080));

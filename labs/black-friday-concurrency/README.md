@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four purchase strategies, local data preparation and concurrent runner validated; controlled interleaving and collision fixtures validated (76 tests and four controlled smoke runs); evidence tooling, formal runs and managed AWS execution pending.
+Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; eight-plan smoke matrix and 81 automated tests validated; final local documentation, formal runs and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -604,6 +604,51 @@ Child startup waits up to 45 seconds per JVM; socket and workload waits are boun
 - EXP03 barrier recorded port 8081 and port 8080, both observing stock 1, before either write. HTTP 201 order IDs matched persisted IDs: 9d1b5c37-04b2-404b-9d2a-cb5aa389de21 and b303fe86-781e-4967-a640-dfbea5d78087.
 - EXP04b and EXP05c returned the expected HTTP 500 INTERNAL_ERROR (one deliberately induced technical failure per run). The reserved order experiment-collision-headphone-001 retained its original product and timestamp 2026-01-01T00:00:00Z in both runs. The passing harness also checks the corresponding SDK rejection in child logs; raw child log files were not supplied independently.
 - Each run ended with CONTROLLED_RESULT verified. No unexpected technical failures were reported. Evidence consists of maintainer-provided terminal output; these runs do not establish natural race frequency, managed AWS behavior, performance or formal repeatability. The remaining matrix scenarios and formal repetitions will be collected separately.
+
+### Structured evidence and full matrix (step 5.10.4)
+
+The existing manual ControlledInterleavingRun now covers all eight plans. EXP02, EXP04a, EXP05a and EXP05b start the ordinary application in child JVMs without fixture beans. The other four retain the validated barrier/collision instrumentation. Independent initial and final snapshots use consistent reads while writers are stopped. Five additional automated tests cover the matrix, expected violations versus invariant checks, baseline exclusion, mismatched IDs and CSV writing. Expected regression suite: 81 tests.
+
+With all app instances and other writers stopped, Java 25 active, Docker Compose available and a clean Linux checkout (including ss), validate:
+
+```bash
+docker compose up -d dynamodb-local
+docker compose run --rm -T --no-deps aws-cli
+docker compose run --rm -T --no-deps experiment-data A --confirm-reset
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+bash scripts/run-experiment-matrix.sh --confirm-reset 1
+```
+
+The explicit confirmation authorizes resetting only headphone-001 and its orders before every run. The script runs each of the eight plans once, labelled smoke. The three-repetition option is reserved for formal local execution after smoke validation and merge:
+
+```bash
+bash scripts/run-experiment-matrix.sh --confirm-reset 3
+```
+
+Each batch creates a new directory under target/experiment-evidence (ignored build output). Keep a copy outside target before running Maven clean. The script captures the Git commit, UTC start, runtime, configured SDK BOM and image tags, running database image ID, CLI image ID and Docker/Maven wrapper metadata. The summary contains observed HTTP counts, baseline/final stock/order counts, new orders, overselling and three independent invariants. Expected deliberately induced technical failures remain separate from stock rejections. Expected-outcome match is not equivalent to inventory consistency: the unsafe experiments can pass the hypothesis while violating invariants.
+
+Each run directory contains summary.csv, attempts.csv, orders.csv (before/after), barrier.csv (header only for uninstrumented runs), prepare.log, run.log, child server logs and status.txt. CSV uses UTF-8 and escapes commas, quotes and line breaks. The batch summary aggregates completed runs; a divergent but completed observation is written in its own directory before assertion failure. An aborted run may lack a summary and retains the available logs; no missing result is fabricated. Stop on failure, reconcile persisted state and inspect the child processes before another reset. Do not silently rerun until results match. Batch status is COMPLETE only after all selected runs finish successfully. The CSVs are not automatically committed; review and copy sanitized evidence to experiments/results/local in the formal execution stage. Raw logs and absolute local paths must not be published unreviewed. No performance benchmark or managed AWS support.
+
+#### Full-matrix smoke validation
+
+- Tested implementation: [`4ee60dc`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/4ee60dc68ea7ff5ab46fc669925b9f709a933585).
+- Batch: smoke-20261211T014741Z-fsFAWG, one repetition per plan, local environment, Java runtime 25.0.5.1+2-LTS, Spring Boot 4.0.10. UTC start recorded in batch identifier; last manual build completed 2026-12-10T22:49:12-03:00.
+- Maintainer-supplied terminal output includes all eight passing manual JUnit runs, eight BUILD SUCCESS markers, MATRIX_COMPLETE and the eight-row aggregate CSV.
+
+| Experiment | JVMs | Initial stock | Baseline orders | Attempts | Confirmed | Stock rejections | Technical failures | Final stock | New orders | Oversold units | Inventory balance |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| EXP01 | 1 | 1 | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 1 | violated |
+| EXP02 | 1 | 1 | 0 | 2 | 1 | 1 | 0 | 0 | 1 | 0 | preserved |
+| EXP03 | 2 | 1 | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 1 | violated |
+| EXP04a | 2 | 1 | 0 | 2 | 1 | 1 | 0 | 0 | 1 | 0 | preserved |
+| EXP04b | 1 | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | violated |
+| EXP05a | 2 | 1 | 0 | 2 | 1 | 1 | 0 | 0 | 1 | 0 | preserved |
+| EXP05b | 2 | 10 | 0 | 100 | 10 | 90 | 0 | 0 | 10 | 0 | preserved |
+| EXP05c | 1 | 1 | 1 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | preserved |
+
+- Totals across independent runs: 112 attempts, 17 confirmations, 93 explicit stock rejections, two expected collision-related HTTP 500 failures, zero unexpected technical failures, 12 child JVM starts. All eight rows report nonnegative stock, unchanged baseline, matching confirmed/persisted order IDs and expected-outcome match.
+- EXP05b assigned 50 attempts to each port; all ten confirmations happened on port 8080 in this run. This does not establish fairness or performance differences.
+- The aggregate CSV was visible in terminal output; individual CSV files, environment.txt and child logs were not separately supplied for inspection. Maintainer-supplied Surefire reports confirm 81 automated tests (76 previous + 5 ExperimentEvidenceTests), zero failures, errors or skips. The separate ControlledInterleavingRun report is the last manual execution and is excluded from the automated count. The automated build's final Maven status line was not supplied; all eight manual matrix builds reported BUILD SUCCESS. Keep this batch separate from formal repetitions; no managed AWS measurements or performance claims.
 
 ### Full lab setup (pending)
 
