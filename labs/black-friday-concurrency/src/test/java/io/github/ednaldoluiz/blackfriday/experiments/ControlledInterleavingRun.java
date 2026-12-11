@@ -28,12 +28,19 @@ class ControlledInterleavingRun {
         static Plan from(String experiment) {
             return switch (experiment) {
                 case "EXP01" -> new Plan(experiment, "naive", "barrier", List.of(8080), 2, 0, 2);
+                case "EXP02" -> new Plan(experiment, "local-lock", "none", List.of(8080), 2, 0, 1);
                 case "EXP03" -> new Plan(experiment, "local-lock", "barrier", List.of(8080, 8081), 2, 0, 2);
+                case "EXP04a" -> new Plan(experiment, "conditional", "none", List.of(8080, 8081), 2, 0, 1);
                 case "EXP04b" -> new Plan(experiment, "conditional", "collision", List.of(8080), 1, 0, 0);
+                case "EXP05a" -> new Plan(experiment, "transactional", "none", List.of(8080, 8081), 2, 0, 1);
+                case "EXP05b" -> new Plan(experiment, "transactional", "none", List.of(8080, 8081), 100, 0, 10);
                 case "EXP05c" -> new Plan(experiment, "transactional", "collision", List.of(8080), 1, 1, 0);
-                default -> throw new IllegalArgumentException("Use EXP01, EXP03, EXP04b or EXP05c");
+                default -> throw new IllegalArgumentException("Use an experiment ID from the eight-scenario matrix");
             };
         }
+        int initialStock() { return experiment.equals("EXP05b") ? 10 : 1; }
+        int expectedTechnical() { return mode.equals("collision") ? 1 : 0; }
+        int expectedRejections() { return attempts - newOrders - expectedTechnical(); }
     }
 
     record Snapshot(int stock, List<Order> orders) {
@@ -59,20 +66,24 @@ class ControlledInterleavingRun {
         }
         try (var client = localClient()) {
             Snapshot before = Snapshot.read(client);
-            assertEquals(1, before.stock(), "Prepare scenario A or C before this run");
+            assertEquals(plan.initialStock(), before.stock(), "Prepare the correct scenario before this run");
             var expectedBaseline = plan.mode().equals("collision")
                     ? List.of(new Order(ControlledServer.COLLISION_ID, ConcurrentPurchaseRunner.PRODUCT,
                             ControlledServer.COLLISION_TIME)) : List.<Order>of();
             assertEquals(expectedBaseline, before.orders(), "Incorrect baseline orders; no purchases sent");
             System.out.println("BASELINE experiment=" + plan.experiment() + " " + before);
 
-            var logs = Files.createTempDirectory(Path.of("target"), "controlled-" + plan.experiment() + "-")
-                    .toAbsolutePath();
+            String output = System.getProperty("lab.evidence.dir", "");
+            Path evidence = output.isBlank() ? null : Path.of(output).toAbsolutePath();
+            var logs = evidence == null
+                    ? Files.createTempDirectory(Path.of("target"), "controlled-" + plan.experiment() + "-").toAbsolutePath()
+                    : Files.createDirectory(evidence.resolve("children"));
             System.out.println("CHILD_LOGS " + logs);
             var children = new ArrayList<Process>();
             try (var barrier = plan.mode().equals("barrier")
                     ? new ReadBarrier(plan.ports().size() == 1 ? List.of(8080, 8080) : plan.ports()) : null) {
                 ConcurrentPurchaseRunner.Run run;
+                List<ReadBarrier.Arrival> arrivals = List.of();
                 try {
                     for (int port : plan.ports()) {
                         startChild(plan, port, barrier == null ? 0 : barrier.port(), logs, children);
@@ -84,7 +95,8 @@ class ControlledInterleavingRun {
                             new ConcurrentPurchaseRunner.Config(plan.strategy(), plan.attempts(), plan.ports()));
                     run.print();
                     if (barrier != null) {
-                        assertEquals(2, barrier.finish().size());
+                        arrivals = barrier.finish();
+                        assertEquals(2, arrivals.size());
                     }
                 } finally {
                     stopChildren(children);
@@ -97,30 +109,20 @@ class ControlledInterleavingRun {
                         after.stock(), newOrders.size(), after.orders().size() - newOrders.size());
                 System.out.println("PERSISTED " + after.orders());
 
-                assertEquals(plan.finalStock(), after.stock());
-                assertEquals(plan.newOrders(), newOrders.size());
-                assertTrue(after.orders().containsAll(before.orders()), "Existing order must remain unchanged");
-                if (plan.mode().equals("barrier")) {
-                    assertEquals(2, run.count(CONFIRMED));
-                    assertEquals(0, run.count(OUT_OF_STOCK));
-                    assertEquals(0, run.count(TECHNICAL_FAILURE));
-                    assertEquals(newOrders.stream().map(Order::orderId).sorted().toList(),
-                            run.attempts().stream().map(ConcurrentPurchaseRunner.Attempt::orderId).sorted().toList());
-                } else {
-                    assertEquals(0, run.count(CONFIRMED));
-                    assertEquals(0, run.count(OUT_OF_STOCK));
-                    assertEquals(1, run.count(TECHNICAL_FAILURE));
-                    assertEquals(500, run.attempts().getFirst().status());
-                    assertEquals("INTERNAL_ERROR", run.attempts().getFirst().detail());
+                boolean collisionVerified = false;
+                if (plan.mode().equals("collision")) {
                     String childLog = Files.readString(logs.resolve("server-8080.log"));
-                    assertTrue(childLog.contains(plan.strategy().equals("conditional")
-                            ? "ConditionalCheckFailedException" : "TransactionCanceledException"),
-                            "Expected real DynamoDB rejection not found in child log");
-                    if (plan.strategy().equals("transactional")) {
-                        assertTrue(childLog.contains("ConditionalCheckFailed"),
-                                "Transaction should report a conditional cancellation");
-                    }
+                    collisionVerified = childLog.contains(plan.strategy().equals("conditional")
+                            ? "ConditionalCheckFailedException" : "TransactionCanceledException")
+                            && (!plan.strategy().equals("transactional") || childLog.contains("ConditionalCheckFailed"));
                 }
+                var evaluation = ExperimentEvidence.evaluate(plan, before, after, run, arrivals, collisionVerified);
+                if (evidence != null) {
+                    ExperimentEvidence.write(evidence, plan, before, after, run, arrivals, evaluation);
+                }
+                System.out.println("INVARIANTS " + evaluation);
+                assertTrue(evaluation.expectedOutcomeMatches(),
+                        "Observed result differs from the planned hypothesis; retain evidence and reconcile before reset");
                 System.out.println("CONTROLLED_RESULT " + plan.experiment() + " verified");
             }
         }

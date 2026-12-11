@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four purchase strategies, local data preparation and concurrent runner validated; controlled interleaving and collision fixtures validated (76 tests and four controlled smoke runs); evidence tooling, formal runs and managed AWS execution pending.
+Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; smoke validation, formal runs and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -604,6 +604,30 @@ Child startup waits up to 45 seconds per JVM; socket and workload waits are boun
 - EXP03 barrier recorded port 8081 and port 8080, both observing stock 1, before either write. HTTP 201 order IDs matched persisted IDs: 9d1b5c37-04b2-404b-9d2a-cb5aa389de21 and b303fe86-781e-4967-a640-dfbea5d78087.
 - EXP04b and EXP05c returned the expected HTTP 500 INTERNAL_ERROR (one deliberately induced technical failure per run). The reserved order experiment-collision-headphone-001 retained its original product and timestamp 2026-01-01T00:00:00Z in both runs. The passing harness also checks the corresponding SDK rejection in child logs; raw child log files were not supplied independently.
 - Each run ended with CONTROLLED_RESULT verified. No unexpected technical failures were reported. Evidence consists of maintainer-provided terminal output; these runs do not establish natural race frequency, managed AWS behavior, performance or formal repeatability. The remaining matrix scenarios and formal repetitions will be collected separately.
+
+### Structured evidence and full matrix (step 5.10.4)
+
+The existing manual ControlledInterleavingRun now covers all eight plans. EXP02, EXP04a, EXP05a and EXP05b start the ordinary application in child JVMs without fixture beans. The other four retain the validated barrier/collision instrumentation. Independent initial and final snapshots use consistent reads while writers are stopped. Five additional automated tests cover the matrix, expected violations versus invariant checks, baseline exclusion, mismatched IDs and CSV writing. Expected regression suite: 81 tests.
+
+With all app instances and other writers stopped, Java 25 active, Docker Compose available and a clean Linux checkout (including ss), validate:
+
+```bash
+docker compose up -d dynamodb-local
+docker compose run --rm -T --no-deps aws-cli
+docker compose run --rm -T --no-deps experiment-data A --confirm-reset
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+bash scripts/run-experiment-matrix.sh --confirm-reset 1
+```
+
+The explicit confirmation authorizes resetting only headphone-001 and its orders before every run. The script runs each of the eight plans once, labelled smoke. The three-repetition option is reserved for formal local execution after smoke validation and merge:
+
+```bash
+bash scripts/run-experiment-matrix.sh --confirm-reset 3
+```
+
+Each batch creates a new directory under target/experiment-evidence (ignored build output). Keep a copy outside target before running Maven clean. The script captures the Git commit, UTC start, runtime, configured SDK BOM and image tags, running database image ID, CLI image ID and Docker/Maven wrapper metadata. The summary contains observed HTTP counts, baseline/final stock/order counts, new orders, overselling and three independent invariants. Expected deliberately induced technical failures remain separate from stock rejections. Expected-outcome match is not equivalent to inventory consistency: the unsafe experiments can pass the hypothesis while violating invariants.
+
+Each run directory contains summary.csv, attempts.csv, orders.csv (before/after), barrier.csv (header only for uninstrumented runs), prepare.log, run.log, child server logs and status.txt. CSV uses UTF-8 and escapes commas, quotes and line breaks. The batch summary aggregates completed runs; a divergent but completed observation is written in its own directory before assertion failure. An aborted run may lack a summary and retains the available logs; no missing result is fabricated. Stop on failure, reconcile persisted state and inspect the child processes before another reset. Do not silently rerun until results match. Batch status is COMPLETE only after all selected runs finish successfully. The CSVs are not automatically committed; review and copy sanitized evidence to experiments/results/local in the formal execution stage. Raw logs and absolute local paths must not be published unreviewed. No performance benchmark or managed AWS support.
 
 ### Full lab setup (pending)
 
