@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; eight-plan smoke matrix and 81 automated tests validated; final local documentation, formal runs and managed AWS execution pending.
+Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; eight-plan smoke matrix and 81 automated tests validated; final reproduction guide and independent evidence audit implemented; audit validation, formal runs and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -95,13 +95,15 @@ Use a PurchaseStrategy interface selected at startup through Spring Boot conditi
 | V4 | conditional | 2 | Atomic decrement conditioned on stock > 0, then separate order write. |
 | V5 | transactional | 2 | TransactWriteItems: conditional decrement and conditional order creation together. |
 
-The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. All four purchase strategies are implemented and have passed local regression tests; controlled experimental execution remains pending.
+The order write must reject an existing order ID. Handle transaction cancellation reasons and transient failures with bounded retries where appropriate; distinguish technical failures from depleted stock. All four purchase strategies passed local regression tests and the eight-plan local smoke matrix; formal repetitions and managed AWS validation remain pending.
 
 ## Experiments and evidence
 
-See the [experiment plan](experiments/README.md). All results remain pending. Record actual versions, dates, setup, commands, trials and evidence after implementation.
+See the [experiment plan](experiments/README.md), [local reproduction guide](docs/reproduction.md) and [results organization](experiments/results/README.md). Smoke observations are documented below; formal results remain pending.
 
 ## Setup, costs and cleanup
+
+**Start here:** [current end-to-end local instructions](docs/reproduction.md). The milestone sections below preserve historical implementation and validation details; their early commands and expectations are not the current setup procedure.
 
 ### Bootstrap (step 5.1)
 
@@ -650,9 +652,13 @@ Each run directory contains summary.csv, attempts.csv, orders.csv (before/after)
 - EXP05b assigned 50 attempts to each port; all ten confirmations happened on port 8080 in this run. This does not establish fairness or performance differences.
 - The aggregate CSV was visible in terminal output; individual CSV files, environment.txt and child logs were not separately supplied for inspection. Maintainer-supplied Surefire reports confirm 81 automated tests (76 previous + 5 ExperimentEvidenceTests), zero failures, errors or skips. The separate ControlledInterleavingRun report is the last manual execution and is excluded from the automated count. The automated build's final Maven status line was not supplied; all eight manual matrix builds reported BUILD SUCCESS. Keep this batch separate from formal repetitions; no managed AWS measurements or performance claims.
 
-### Full lab setup (pending)
+### Local lab closure (step 5.10.5)
 
-Runnable instructions for the full experiment are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
+The [reproduction guide](docs/reproduction.md) consolidates current setup, storefront use, regression tests, matrix execution, read-only evidence audit, preservation and cleanup. The independent Python standard-library auditor and seven synthetic audit tests are implemented; actual smoke directory validation is still pending. No application code or workload semantics changed. Review identified stale status text and the risk of losing ignored evidence during Maven clean; the guide explicitly distinguishes historical steps and requires preserving batches. Local-only evidence cannot establish managed-service behavior, natural race frequency, production correctness or performance. No formal run has been started.
+
+### Managed AWS setup (pending)
+
+Managed execution instructions are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
 
 ## Limitations
 

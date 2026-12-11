@@ -1,6 +1,6 @@
 # Article 001 — The Black Friday Experiment
 
-Status: Planned. No article has been published and no experimental results are available.
+Status: In progress. Local smoke observations are available; formal experiments and article publication remain pending.
 
 Working title: *It Was Black Friday. One Product Left. Two Customers Bought It. How?*
 
@@ -8,7 +8,7 @@ Working title: *It Was Black Friday. One Product Left. Two Customers Bought It. 
 
 A beginner-to-intermediate developer should understand how a simple inventory update can fail under concurrency, why a local lock stops protecting the whole system when instances multiply, and how DynamoDB conditional writes and transactions address different parts of the problem.
 
-The incident is fictional; the evidence will come from a controlled, reproducible lab. The article is an engineering investigation rather than a generic tutorial or a database performance comparison.
+The incident is fictional; preliminary evidence comes from a controlled local lab. Formal evidence and managed AWS validation remain pending. The article is an engineering investigation rather than a generic tutorial or a database performance comparison.
 
 ## Proposed narrative
 
@@ -24,7 +24,9 @@ Keep mathematical explanations accessible: remaining units plus newly sold units
 
 ## Supporting material
 
-- [Lab design](../../labs/black-friday-concurrency/README.md)
+- [Lab and implementation record](../../labs/black-friday-concurrency/README.md)
 - [Experiment plan](../../labs/black-friday-concurrency/experiments/README.md)
+- [Local reproduction guide](../../labs/black-friday-concurrency/docs/reproduction.md)
+- [Results organization](../../labs/black-friday-concurrency/experiments/results/README.md)
 
 The final title, diagrams, publication link, date, measured results and reproducible commit/tag will be added when available. The primary publication will be on AWS Builder Center. No private program materials or internal reporting details belong here.
