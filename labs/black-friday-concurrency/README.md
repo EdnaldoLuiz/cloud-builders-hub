@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four strategies implemented and validated with 63 tests; transactional default confirmed; experiment data preparation implemented; tooling validation, controlled runs and managed AWS validation pending.
+Status: In progress — all four strategies implemented and validated with 63 tests; transactional default confirmed; local experiment data preparation validated for A/B/C and reset; workload tooling, controlled runs and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -487,7 +487,15 @@ C seeds a deterministic existing order with timestamp 2026-01-01T00:00:00Z. Its 
 
 The tool scans all pages with consistent reads, verifies the prepared stock and order IDs, and prints the product and target order records. Use inspect for read-only checks while writers are idle. Preparation output is not experiment evidence until a workload has run and final state is collected. Expected final state after the sample commands is A (stock one, no target orders), suitable for the existing 63-test suite.
 
-Validate the three scenario outputs, rerun a scenario to check repeatability, and verify another product and its orders remain unchanged. The script has not yet been executed against the maintainer's local Docker environment. Managed AWS data preparation, concurrency workload, deterministic coordination and result collection will be added separately.
+#### Experiment data preparation validation
+
+- Tested implementation: [`cd64810`](https://github.com/EdnaldoLuiz/cloud-builders-hub/commit/cd64810293344fc61d845433dcc008eb11212573).
+- Maintainer-supplied terminal output confirmed read-only inspection (stock 1, no orders) and sequential preparation A (1/0), B (10/0), C (1/1), A (1/0). Scenario C returned the exact reserved order ID, product ID and timestamp; returning to A removed it.
+- Full Maven regression: 63 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS; total 7.843 s, completed 2026-12-10T21:02:18-03:00. Runtime Java 25.0.5.1, Spring Boot 4.0.10, local profile. Executable JAR was repackaged successfully.
+- No before/after comparison of other products and their orders was supplied. Preservation is enforced by the scoped script operations but has not been independently demonstrated in a dedicated runtime check. No formal workload or managed AWS measurement was made.
+- PR #16 was already merged when the final evidence was received; the evidence is carried into the next implementation branch.
+
+Managed AWS preparation, concurrency workload, deterministic coordination and result collection remain subsequent work.
 
 ### Full lab setup (pending)
 
