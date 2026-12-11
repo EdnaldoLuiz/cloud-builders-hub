@@ -48,7 +48,7 @@ Expected: 81 Java tests and seven independent synthetic audit tests pass; eight 
 The command prints its exact batch directory. Use that path (not an arbitrary newest directory):
 
 ```bash
-python3 -B scripts/verify_evidence.py target/experiment-evidence/<exact-batch-directory>
+python3 -B scripts/verify_evidence.py target/experiment-evidence/EXACT_BATCH_DIRECTORY
 ```
 
 Expected smoke audit: EVIDENCE_VERIFIED phase=smoke runs=8 attempts=112 confirmed=17 out_of_stock=93 technical_failures=2. The two technical failures are intentionally induced duplicate-ID rejections. Unsafe strategy invariant violations are expected observations, not audit failures.
@@ -69,7 +69,7 @@ All generated batches are under ignored target/experiment-evidence. Copy the exa
 
 ```bash
 mkdir -p "$HOME/black-friday-evidence"
-cp -a target/experiment-evidence/<exact-batch-directory> "$HOME/black-friday-evidence/"
+cp -a target/experiment-evidence/EXACT_BATCH_DIRECTORY "$HOME/black-friday-evidence/"
 ```
 
 See [results organization](../experiments/results/README.md). The auditor checks CSV schemas, row counts, per-port assignment, HTTP outcome classification, order identity and baseline integrity, barrier arrivals, stock/invariant consistency, batch metadata and selected log markers. It does not cryptographically attest the files, prove that logs cannot be fabricated, inspect every raw log line, or establish natural race frequency. It is read-only and independent of the Java collector.

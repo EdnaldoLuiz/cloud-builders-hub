@@ -58,7 +58,11 @@ def status_complete(path):
 
 def utc(value):
     require(value.endswith("Z"), f"Expected UTC timestamp: {value}")
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    require(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z", value) is not None,
+            f"Invalid UTC timestamp: {value}")
+    # Java Instant uses up to nine fractional digits. Normalize to six for Python 3.10.
+    normalized = re.sub(r"\.(\d+)Z$", lambda m: "." + m.group(1).ljust(6, "0")[:6] + "Z", value)
+    return datetime.fromisoformat(normalized.replace("Z", "+00:00"))
 
 
 def equal(row, key, value):
