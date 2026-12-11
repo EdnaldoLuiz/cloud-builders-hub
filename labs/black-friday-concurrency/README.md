@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four strategies implemented and validated with 63 tests; transactional default confirmed; local experiment data preparation validated for A/B/C and reset; workload tooling, controlled runs and managed AWS validation pending.
+Status: In progress — all four purchase strategies validated; local data preparation verified; concurrent HTTP runner implemented; runner validation, deterministic coordination, evidence collection and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -496,6 +496,46 @@ The tool scans all pages with consistent reads, verifies the prepared stock and 
 - PR #16 was already merged when the final evidence was received; the evidence is carried into the next implementation branch.
 
 Managed AWS preparation, concurrency workload, deterministic coordination and result collection remain subsequent work.
+
+### Concurrent HTTP workload (step 5.10.2)
+
+The test-side ConcurrentPurchaseRunner uses Java 25 HttpClient and one virtual thread per attempt (1–100 attempts). It waits for every caller at a start gate, then releases them together and assigns ports round-robin across one or two independent loopback servers. Each server must report the requested strategy at /api/lab/info before any purchase is dispatched. The runner targets only headphone-001 on 127.0.0.1, with no proxy, redirects or application-level HTTP retries. No new dependency or runtime endpoint is required.
+
+The manual entry point ConcurrentPurchaseRun is intentionally outside the default Surefire naming patterns and requires explicit confirmation. The normal regression suite does not execute it. Eight automated runner tests use classification checks and temporary loopback HTTP servers; they do not touch the lab database. Expected default suite: 71 tests (63 previous + 8 new).
+
+For a smoke test, stop all writers, prepare A, run the normal suite, then start two JVMs with the same transactional strategy:
+
+```bash
+docker compose run --rm -T --no-deps experiment-data A --confirm-reset
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+Terminal 1:
+
+```bash
+LAB_PURCHASE_STRATEGY=transactional java -jar target/black-friday-concurrency-0.0.1-SNAPSHOT.jar --server.port=8080
+```
+
+Terminal 2 (Java 25 also required):
+
+```bash
+LAB_PURCHASE_STRATEGY=transactional java -jar target/black-friday-concurrency-0.0.1-SNAPSHOT.jar --server.port=8081
+```
+
+Terminal 3:
+
+```bash
+./mvnw -Dtest=ConcurrentPurchaseRun -Dlab.runner.confirm=true \
+  -Dlab.runner.strategy=transactional -Dlab.runner.attempts=2 \
+  -Dlab.runner.ports=8080,8081 \
+  -Djdk.httpclient.enableAllMethodRetry=false -Djdk.httpclient.disableRetryConnect=true test
+```
+
+Expect two client attempts, normally one HTTP 201 with an order ID and one HTTP 409 with code OUT_OF_STOCK. The runner counts only valid 201 responses for the target product as confirmations and only explicit 409 OUT_OF_STOCK as stock rejections. Other HTTP results and I/O failures are technical failures. Each attempt prints its assigned port, status, outcome and order ID if confirmed. A technical failure does not prove no order was persisted. The JDK retry flags disable all-method retries and connection retry behavior for the manual run (see [JDK HTTP client properties](https://docs.oracle.com/en/java/javase/25/docs/api/java.net.http/module-summary.html)); there is no exactly-once HTTP guarantee.
+
+Preflight has a ten-second full-response wait per server, connect timeout three seconds, request timeout fifteen seconds, readiness timeout ten seconds and a common thirty-second workload deadline. An incomplete workload or unexpected worker exception aborts the manual run, rather than inventing missing outcomes; cancellation does not guarantee server-side termination. Stop writers and wait for quiescence before inspecting/resetting. If a technical result or aborted run occurs, reconcile persisted data before another run.
+
+After the smoke test, stop both JVMs and inspect with `docker compose run --rm -T --no-deps experiment-data inspect`. Expected stock 0, one new order if both calls completed normally. Restore A before further regression testing. These are smoke checks of the runner, not formal EXP05a repetitions. The start gate does not enforce the read/write interleaving needed for EXP01/EXP03. Scenario C injection and persisted-state evidence/CSV are subsequent steps. Managed endpoints are not supported by this initial runner.
 
 ### Full lab setup (pending)
 
