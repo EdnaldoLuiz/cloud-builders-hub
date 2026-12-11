@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — all four purchase strategies validated; local data preparation verified; concurrent HTTP runner validated with 71 automated tests and a two-server smoke workload; deterministic coordination, evidence collection and managed AWS execution pending.
+Status: In progress — all four purchase strategies, local data preparation and concurrent runner validated; controlled interleaving and collision fixtures implemented; validation, evidence collection and managed AWS execution pending.
 
 ## Problem and learning objective
 
@@ -545,6 +545,47 @@ After the smoke test, stop both JVMs and inspect with `docker compose run --rm -
 - Post-workload consistent database inspection returned stock 0 and exactly one order for headphone-001. The persisted order ID (1976ae16-3669-472d-b25a-c0b3ebf2f94a) exactly matched the HTTP confirmation; createdAt was 2026-12-11T01:16:32.834562818Z. The expected scenario A baseline is stock 1 and no orders; a separate immediately preceding baseline snapshot was not supplied for this workload.
 - Manual Maven execution completed at 2026-12-10T22:16:33-03:00 (total build time 1.969 s). The Guice Unsafe deprecation warning did not prevent success. Automated reports were supplied separately; the automated build's final Maven status line was not included.
 - PR #17 was already merged when the final evidence arrived; this record is carried into the next branch. This is a smoke test, not a formal EXP05a repetition, a deterministic read/write interleaving, or a managed DynamoDB measurement.
+
+### Controlled interleaving and collision fixtures (step 5.10.3)
+
+ControlledInterleavingRun starts the real Spring application in one or two independent child JVMs using the Surefire test classpath. The normal executable JAR and production source are unchanged. The child uses the local profile and loopback binding, with explicit test-only primary beans. It prints its PID and port after startup; logs remain under target/controlled-*. The parent shuts down the children before final consistent database inspection.
+
+For EXP01 and EXP03, the primary ProductRepository fixture intercepts updateStock immediately before the real write. Both unmodified strategies have already performed their consistent read and availability check. Their absolute write argument zero establishes that each observed stock one. A one-shot external loopback TCP barrier checks both arrivals, their expected server ports and observed stock before releasing both real writes. It does not fabricate reads, modify stock values or inject an artificial purchase success. Invalid arrivals do not release writers; timeouts or partial network release invalidate the run. EXP02 uses the ordinary concurrent runner: a barrier inside the same JVM's synchronized method would prevent the second caller from reaching it.
+
+For EXP04b and EXP05c, a test-only primary OrderFactory returns the existing collision ID with a different timestamp. The real conditional Put or transaction rejects the duplicate. The harness checks HTTP 500 INTERNAL_ERROR, the SDK rejection class in the child log, final stock and the unchanged original order. No mocked database or synthetic rollback.
+
+Five automated tests cover same/distinct-port barrier release, invalid arrivals and controlled plans. Expected default suite: 76 tests (71 prior + 5). The manual entry point is outside default Surefire discovery and requires explicit confirmation. Use Java 25, local DynamoDB running and **all other writers and application instances stopped**. Preserve evidence before resetting.
+
+```bash
+docker compose run --rm -T --no-deps experiment-data A --confirm-reset
+RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
+```
+
+For the four initial controlled smoke validations:
+
+```bash
+for experiment in EXP01 EXP03 EXP04b EXP05c; do
+  case "$experiment" in
+    EXP01|EXP03) scenario=A ;;
+    *) scenario=C ;;
+  esac
+  docker compose run --rm -T --no-deps experiment-data "$scenario" --confirm-reset || break
+  ./mvnw -Dtest=ControlledInterleavingRun -Dlab.controlled.confirm=true \
+    -Dlab.controlled.experiment="$experiment" \
+    -Djdk.httpclient.enableAllMethodRetry=false -Djdk.httpclient.disableRetryConnect=true test || break
+done
+```
+
+| Experiment | Child JVMs | Fixture | Expected stock | Expected new orders | Expected HTTP |
+| --- | ---: | --- | ---: | ---: | --- |
+| EXP01 | 1 | Read barrier | 0 | 2 | 2 x 201 |
+| EXP03 | 2 | Read barrier | 0 | 2 | 2 x 201 |
+| EXP04b | 1 | Collision | 0 | 0 | 1 x 500 |
+| EXP05c | 1 | Collision | 1 | 0 | 1 x 500 |
+
+The harness verifies the exact initial stock and baseline order list, prints BASELINE, CONTROLLED_READY (one per child), READ_BARRIER (where applicable), HTTP outcomes, FINAL, PERSISTED and CONTROLLED_RESULT on success. Confirmed order IDs must match new persisted IDs in barrier runs. The collision baseline does not count as a new order. Stop on any failure and reconcile the database before resetting; never start another run with uncertain child termination. Restore A before later regression testing.
+
+Child startup waits up to 45 seconds per JVM; socket and workload waits are bounded. Forced termination fails the run. These are smoke validations, not three formal repetitions or a benchmark. The instrumentation is absent from the production JAR and local-only. Structured evidence/CSV, complete matrix automation and managed validation remain subsequent work.
 
 ### Full lab setup (pending)
 
