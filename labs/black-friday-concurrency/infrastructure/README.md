@@ -107,7 +107,7 @@ Prepare and test everything offline before launching; stop unused compute, prefe
 | Step | Deliverable | Acceptance |
 | --- | --- | --- |
 | 6.3.1 | Approved architecture and lifecycle contract (this document) | Scope recorded, no provisioning |
-| 6.3.2 | Configurable table names, explicit managed profile safeguards, S3 images | Local defaults and tests preserved; AWS-specific configuration tests without network |
+| 6.3.2 | [Configurable table names, explicit managed profile safeguards, S3 images](../docs/aws-application.md) | Implemented; local regression and offline tests pending |
 | 6.3.3 | Managed runner, dedicated preparation and separate evidence/audit path | Local regressions, synthetic AWS evidence tests; no managed writes yet |
 | 6.3.4 | Terraform and lifecycle manager/bootstrap | Terraform format/validate and script checks, mocked lifecycle failure/safety tests, documented exact IAM requirements and cleanup |
 | 6.3.5 | Approved live smoke validation | Confirm identity/cost/plan, provision with explicit authorization, inspect SSM/runtime/health and managed data, verify cleanup |
