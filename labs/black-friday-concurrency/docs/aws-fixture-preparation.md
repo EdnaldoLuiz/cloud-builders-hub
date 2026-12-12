@@ -1,6 +1,6 @@
 # Managed fixture preparation (6.3.3b)
 
-Status: implemented and offline tests passed on 2026-12-12. Do not invoke live commands yet. Terraform, operator IAM and managed matrix are not implemented.
+Status: implemented and offline tests passed on 2026-12-12. Do not invoke live commands yet. Terraform and operator IAM are not implemented. The managed matrix is implemented separately; see [managed matrix](aws-matrix.md).
 
 The Python standard-library tool scripts/prepare_aws_experiment.py is separate from the emulator's shell scripts. It uses AWS CLI v2, not boto3. The operator profile is distinct from the application profile. No new runtime dependency or purchase-algorithm change.
 
