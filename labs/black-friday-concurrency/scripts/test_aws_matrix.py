@@ -3,19 +3,19 @@ import csv
 import tempfile
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, PropertyMock
 import contextlib
 import io
 import verify_aws_evidence as audit
 import verify_evidence as local
 import run_aws_experiment_matrix as matrix
 import prepare_aws_experiment as prep
-from test_verify_evidence import EvidenceAuditTests as LocalFixtures
+import test_verify_evidence as synthetic
 
 
 class ManagedEvidenceTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = LocalFixtures()
+        self.fixture = synthetic.EvidenceAuditTests()
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.batch = self.fixture.batch
@@ -117,9 +117,36 @@ class MatrixTests(unittest.TestCase):
         for key in ("AWS_ACCESS_KEY_ID", "JAVA_TOOL_OPTIONS", "SPRING_PROFILES_ACTIVE"):
             self.assertNotIn(key, env)
 
+    def test_workload_failure_preserves_marker_and_blocks_next_reset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_dir = root / "state"
+            state_dir.mkdir()
+            with patch.object(prep.Config, "directory", new_callable=PropertyMock, return_value=state_dir), \
+                    patch.object(matrix, "ROOT", root), \
+                    patch.object(matrix, "local_prerequisites", return_value=("a"*40, "2.59.16")), \
+                    patch.object(prep, "lifecycle_lock", return_value=contextlib.nullcontext(state_dir/"terraform.tfstate")), \
+                    patch.object(prep, "read_inventory", return_value=["instance1", "instance2"]), \
+                    patch.object(matrix, "bucket_from_state", return_value="drop-lab-assets-example"), \
+                    patch.object(prep, "Aws"), patch.object(prep, "verify_identity"), \
+                    patch.object(matrix, "verify_bucket"), patch.object(prep, "verify_stopped_instances"), \
+                    patch.object(prep, "verify_local_ports"), patch.object(prep, "reset") as reset, \
+                    patch.object(matrix, "workload", return_value=1), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(FileNotFoundError):
+                    matrix.run_matrix(self.config, "app", 1, self.config.confirmation, True)
+                reset.assert_called_once()
+                marker = state_dir / "matrix-in-progress"
+                self.assertTrue(marker.is_file())
+                batch = Path(marker.read_text().strip())
+                self.assertEqual("FAILED", (batch / "status.txt").read_text().strip())
+                with self.assertRaises(prep.Refusal):
+                    matrix.run_matrix(self.config, "app", 1, self.config.confirmation, True)
+                reset.assert_called_once()
+
     def test_recovery_marker_blocks_new_run(self):
         with tempfile.TemporaryDirectory() as tmp, \
-                patch.object(prep.Config, "directory", new_callable=__import__("unittest.mock", fromlist=["PropertyMock"]).PropertyMock) as directory, \
+                patch.object(prep.Config, "directory", new_callable=PropertyMock) as directory, \
                 patch.object(matrix, "local_prerequisites", return_value=("a"*40, "2.59.16")), \
                 patch.object(prep, "lifecycle_lock", return_value=contextlib.nullcontext(Path(tmp)/"state")), \
                 patch.object(prep, "read_inventory") as read:

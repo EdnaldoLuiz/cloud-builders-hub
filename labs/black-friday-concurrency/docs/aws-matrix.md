@@ -20,4 +20,4 @@ python3 -B scripts/test_prepare_aws_experiment.py
 python3 -B scripts/test_verify_evidence.py
 ```
 
-Expected 11 new tests, 17 preparation tests, seven local auditor tests. No Java changes, so prior 105 Java tests remain unchanged. No real AWS or Terraform invocation in these tests. Live validation and integration of the lock/marker into the lifecycle manager remain prerequisites.
+Expected 12 new tests, 17 preparation tests, seven local auditor tests. No Java changes, so prior 105 Java tests remain unchanged. No real AWS or Terraform invocation in these tests. Live validation and integration of the lock/marker into the lifecycle manager remain prerequisites.

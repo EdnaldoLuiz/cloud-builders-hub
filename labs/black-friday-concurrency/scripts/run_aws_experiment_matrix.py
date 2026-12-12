@@ -2,6 +2,7 @@
 """Managed-only matrix. Requires an authorized, provisioned, stopped lab."""
 import argparse
 import csv
+import contextlib
 from dataclasses import replace
 from datetime import datetime, timezone
 import os
@@ -151,7 +152,6 @@ def run_matrix(config, app_profile, repetitions, confirm, writers_stopped):
                     prep.verify_stopped_instances(operator, config, ids)
                     prep.verify_local_ports()
                     # The outer lifecycle lock remains held across reset and workload.
-                    import contextlib
                     with (directory / "prepare.log").open("x", encoding="utf-8") as log, contextlib.redirect_stdout(log):
                         prep.reset(operator, config, scenario(experiment))
                     rc = workload(config, app_profile, bucket, directory, experiment, rep, phase, commit)
@@ -186,6 +186,10 @@ def run_matrix(config, app_profile, repetitions, confirm, writers_stopped):
 
 
 def main():
+    # Ensure SIGTERM follows the same failure/child-cleanup path as Ctrl-C.
+    def interrupted(signum, frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, interrupted)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repetitions", type=int, choices=(1, 3), required=True)
     parser.add_argument("--confirm", required=True)
@@ -194,6 +198,9 @@ def main():
     try:
         return run_matrix(prep.Config.from_env(os.environ), os.environ.get("AWS_LAB_APP_PROFILE"),
                           args.repetitions, args.confirm, args.writers_stopped)
+    except KeyboardInterrupt:
+        print("Managed matrix interrupted; inspect recovery marker and stop all writers", file=sys.stderr)
+        return 130
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"Managed matrix refused or failed: {type(exc).__name__}; inspect private logs before retry", file=sys.stderr)
         return 1
