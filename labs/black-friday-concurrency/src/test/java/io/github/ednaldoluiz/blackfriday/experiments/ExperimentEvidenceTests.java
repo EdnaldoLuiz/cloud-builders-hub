@@ -85,6 +85,22 @@ class ExperimentEvidenceTests {
         assertEquals("a,\"b,c\",\"d\"\"e\",", ExperimentEvidence.row("a", "b,c", "d\"e", null));
     }
 
+    @Test
+    void labelsManagedObservationsAndPreservesDeviation(@TempDir Path dir) throws Exception {
+        var plan = ControlledInterleavingRun.Plan.from("EXP05a");
+        var before = snapshot(1);
+        var after = snapshot(1);
+        var run = run("transactional",
+                new ConcurrentPurchaseRunner.Attempt(1, 8080, TECHNICAL_FAILURE, 503, null, "SERVICE_UNAVAILABLE"),
+                new ConcurrentPurchaseRunner.Attempt(2, 8081, TECHNICAL_FAILURE, 503, null, "SERVICE_UNAVAILABLE"));
+        var e = ExperimentEvidence.evaluate(plan, before, after, run, List.of(), false);
+        assertTrue(e.inventoryBalance());
+        assertFalse(e.expectedOutcomeMatches());
+        ExperimentEvidence.write(dir, plan, before, after, run, List.of(), e, "aws-local-jvm");
+        assertTrue(Files.readAllLines(dir.resolve("summary.csv")).get(1).contains(",aws-local-jvm,"));
+        assertTrue(Files.readAllLines(dir.resolve("summary.csv")).get(1).endsWith(",false"));
+    }
+
     private static Order order(String id) { return new Order(id, ConcurrentPurchaseRunner.PRODUCT, Instant.EPOCH); }
     private static ControlledInterleavingRun.Snapshot snapshot(int stock, Order... orders) {
         return new ControlledInterleavingRun.Snapshot(stock, List.of(orders));

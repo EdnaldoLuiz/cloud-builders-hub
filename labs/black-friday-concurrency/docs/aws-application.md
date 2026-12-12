@@ -4,13 +4,14 @@ Status: Step 6.3.2 implemented and validated locally on 2026-12-12. Live AWS val
 
 Local profile remains the default, uses Products and Orders on DynamoDB Local, dummy credentials and packaged images. The four purchase strategies and API contracts are unchanged. The S3 SDK module is versioned by the existing AWS SDK BOM.
 
-The AWS profile requires explicit opt-in and dedicated table/bucket names; names must match the lab prefix. It is restricted to us-east-1 and loopback HTTP. Managed DynamoDB and S3 signing use explicit regional HTTPS endpoints. The SDK default credential chain is used. The deployment manager and managed runner will additionally verify STS account identity, ownership, credentials and writer isolation before permitting writes; the application name checks are not an account-ownership check or a substitute for IAM. Do not start this profile against any existing dataset.
+The AWS profile requires explicit opt-in and dedicated table/bucket names; names must match the lab prefix. It is restricted to us-east-1 and loopback HTTP. Managed DynamoDB and S3 signing use explicit regional HTTPS endpoints. The managed SDK clients share an explicitly named application profile or the EC2 instance-profile credential provider. Step 6.3.3a adds a read-only startup guard: verify STS account, exact regional table ARNs, active on-demand schema and Terraform ownership tags before serving purchases. The deployment manager must additionally verify Terraform state and writer isolation; tags and name checks are not a substitute for IAM. Do not start this profile against any existing dataset.
 
 Illustrative configuration for later authorized deployment (not executable setup; resources do not exist yet):
 
 ```dotenv
 SPRING_PROFILES_ACTIVE=aws
 LAB_AWS_ENABLED=true
+LAB_AWS_EXPECTED_ACCOUNT_ID=REPLACE_WITH_12_DIGIT_ACCOUNT_ID
 LAB_AWS_NAME=drop-lab
 LAB_AWS_REGION=us-east-1
 LAB_AWS_PRODUCTS_TABLE=drop-lab-products
@@ -19,7 +20,7 @@ LAB_AWS_ASSETS_BUCKET=drop-lab-assets-unique-example
 LAB_PURCHASE_STRATEGY=transactional
 ```
 
-On EC2 use the instance role. For local managed execution the operator will configure a dedicated temporary-credential profile. Do not copy access keys into this file, shell history or the repository. Additional SDK authentication modules may be required depending on the chosen local credential flow; that will be resolved before managed execution.
+On EC2 use the instance role. For local managed execution the operator will configure a dedicated temporary-credential profile. Do not copy access keys into this file, shell history or the repository. Set LAB_AWS_APP_PROFILE to the dedicated named local application profile. The SDK now includes STS, SSO and SSO OIDC under the existing BOM; the actual local authentication flow will be verified during authorized setup. Leave the app profile empty on EC2 to use the instance-profile credential provider; it does not fall back to ambient environment credentials.
 
 The frontend keeps its existing /images/ URLs. In local mode Spring serves the packaged WebP files. In AWS mode the controller redirects only headphones.webp, smartwatch.webp, keyboard.webp and mouse.webp to five-minute presigned S3 GET URLs. The redirect is not cached; the browser can fetch the private objects without possessing AWS credentials. No upload, public bucket, CloudFront, arbitrary signing endpoint or change to the purchase API. Do not log or publish the URLs. The signature grants temporary access; its lifetime may be shortened by expiration of underlying credentials. No S3 access is made during the offline signing tests.
 
