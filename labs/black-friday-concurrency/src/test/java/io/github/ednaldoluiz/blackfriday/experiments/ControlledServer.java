@@ -2,6 +2,7 @@ package io.github.ednaldoluiz.blackfriday.experiments;
 
 import io.github.ednaldoluiz.blackfriday.BlackFridayConcurrencyApplication;
 import io.github.ednaldoluiz.blackfriday.model.Order;
+import io.github.ednaldoluiz.blackfriday.config.LabResources;
 import io.github.ednaldoluiz.blackfriday.repository.ProductRepository;
 import io.github.ednaldoluiz.blackfriday.service.OrderFactory;
 import java.time.Instant;
@@ -58,13 +59,13 @@ public final class ControlledServer {
     static class Fixtures {
         @Bean
         @Primary
-        ProductRepository controlledProducts(DynamoDbClient client, Environment env) {
+        ProductRepository controlledProducts(DynamoDbClient client, Environment env, LabResources resources) {
             if (!"barrier".equals(env.getRequiredProperty("lab.controlled.mode"))) {
-                return new ProductRepository(client);
+                return new ProductRepository(client, resources);
             }
             int port = env.getRequiredProperty("server.port", Integer.class);
             int barrierPort = env.getRequiredProperty("lab.controlled.barrier-port", Integer.class);
-            return new ProductRepository(client) {
+            return new ProductRepository(client, resources) {
                 @Override
                 public void updateStock(String productId, int stock) {
                     if (!ConcurrentPurchaseRunner.PRODUCT.equals(productId) || stock != 0) {

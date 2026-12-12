@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import io.github.ednaldoluiz.blackfriday.config.LabResources;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -27,13 +29,22 @@ public class PurchaseTransactionRepository {
     private static final int MAX_ATTEMPTS = 3;
     private final DynamoDbClient dynamoDb;
 
+    private final LabResources resources;
+
+    /** Convenience constructor for direct local test fixtures. */
     public PurchaseTransactionRepository(DynamoDbClient dynamoDb) {
+        this(dynamoDb, LabResources.local());
+    }
+
+    @Autowired
+    public PurchaseTransactionRepository(DynamoDbClient dynamoDb, LabResources resources) {
         this.dynamoDb = dynamoDb;
+        this.resources = resources;
     }
 
     public void save(Order order) {
         var decrement = Update.builder()
-                .tableName("Products")
+                .tableName(resources.productsTable())
                 .key(Map.of("productId", string(order.productId())))
                 .updateExpression("SET #stock = #stock - :one")
                 .conditionExpression("attribute_exists(productId) AND #stock > :zero")
@@ -45,7 +56,7 @@ public class PurchaseTransactionRepository {
                 .build();
 
         var createOrder = Put.builder()
-                .tableName("Orders")
+                .tableName(resources.ordersTable())
                 .item(Map.of("orderId", string(order.orderId()),
                         "productId", string(order.productId()),
                         "createdAt", string(order.createdAt().toString())))

@@ -4,6 +4,8 @@ import io.github.ednaldoluiz.blackfriday.model.Order;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import io.github.ednaldoluiz.blackfriday.config.LabResources;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -11,24 +13,31 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 @Repository
 public class OrderRepository {
 
-    private static final String TABLE_NAME = "Orders";
-
     private final DynamoDbClient dynamoDb;
 
+    private final String tableName;
+
+    /** Convenience constructor for direct local test fixtures. */
     public OrderRepository(DynamoDbClient dynamoDb) {
+        this(dynamoDb, LabResources.local());
+    }
+
+    @Autowired
+    public OrderRepository(DynamoDbClient dynamoDb, LabResources resources) {
         this.dynamoDb = dynamoDb;
+        this.tableName = resources.ordersTable();
     }
 
     public void save(Order order) {
         dynamoDb.putItem(request -> request
-                .tableName(TABLE_NAME)
+                .tableName(tableName)
                 .item(toItem(order))
                 .conditionExpression("attribute_not_exists(orderId)"));
     }
 
     public List<Order> findAll() {
         return dynamoDb.scanPaginator(request -> request
-                        .tableName(TABLE_NAME)
+                        .tableName(tableName)
                         .consistentRead(true))
                 .items()
                 .stream()
