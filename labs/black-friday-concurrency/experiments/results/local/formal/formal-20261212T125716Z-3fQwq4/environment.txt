@@ -1,0 +1,19 @@
+phase=formal
+commit=a55298707fac9987a63c4efc6b0e1c23bd7fd2d5
+repetitions=3
+started_at_utc=2026-12-12T12:57:16Z
+environment=local
+product=headphone-001
+region=us-east-1
+configured_sdk_bom=2.59.16
+configured_dynamodb_image=amazon/dynamodb-local:3.3.1
+configured_cli_image=amazon/aws-cli:2.31.0
+Docker version 29.6.2, build dfc4efb
+Docker Compose version v2.34.0-desktop.1
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Corretto-25.0.5.1.2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Corretto-25.0.5.1.2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+Linux x86_64
+maven_wrapper_config=distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.zip
+running_dynamodb_image_id=sha256:ff89bd48ff32cd8d9be5fee8873b65b8854dc408f1afe881be6eb00247bc0dab
+cli_image_id=sha256:3b018ce74732c98acf6f1de59b3a89587cb7f9eb6ea0d1447d1779091b2bf057

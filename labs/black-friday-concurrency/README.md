@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — local implementation and preliminary evidence audit validated; formal repetitions and managed AWS validation pending.
+Status: In progress — local implementation, smoke and formal local measurements verified; managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -99,7 +99,7 @@ The order write must reject an existing order ID. Handle transaction cancellatio
 
 ## Experiments and evidence
 
-See the [experiment plan](experiments/README.md), [local reproduction guide](docs/reproduction.md) and [results organization](experiments/results/README.md). Smoke observations are documented below; formal results remain pending.
+See the [experiment plan](experiments/README.md), [local reproduction guide](docs/reproduction.md) and [results organization](experiments/results/README.md). Smoke observations are documented below. See the [verified formal local results](experiments/results/local/formal/formal-20261212T125716Z-3fQwq4/README.md).
 
 ## Setup, costs and cleanup
 
@@ -658,7 +658,13 @@ The [reproduction guide](docs/reproduction.md) consolidates current setup, store
 
 Maintainer terminal output confirms seven Python audit tests passed in 0.029 s (OK) and the existing smoke batch `smoke-20261211T014741Z-fsFAWG` returned `EVIDENCE_VERIFIED phase=smoke runs=8 attempts=112 confirmed=17 out_of_stock=93 technical_failures=2`. The batch was copied outside target to a local backup directory; the copy command reported no error. The audit ran against existing files without repeating purchases. Combined with the prior 81 Java test reports, this establishes 88 passing automated tests across the two suites (not one combined build). Raw files were audited in the maintainer's environment, not independently transferred for review. No formal or managed AWS measurements are claimed.
 
- No application code or workload semantics changed. Review identified stale status text and the risk of losing ignored evidence during Maven clean; the guide explicitly distinguishes historical steps and requires preserving batches. Local-only evidence cannot establish managed-service behavior, natural race frequency, production correctness or performance. No formal run has been started. Local implementation acceptance is complete, pending merge of the closing PR.
+ No application code or workload semantics changed. Review identified stale status text and the risk of losing ignored evidence during Maven clean; the guide explicitly distinguishes historical steps and requires preserving batches. Local-only evidence cannot establish managed-service behavior, natural race frequency, production correctness or performance. Local implementation acceptance was completed by PR #20; formal execution followed at the merged commit.
+
+### Formal local execution (steps 6.1–6.2)
+
+Formal local batch `formal-20261212T125716Z-3fQwq4` completed on 2026-12-12 at tested commit `a55298707fac9987a63c4efc6b0e1c23bd7fd2d5`: 24 runs, 336 attempts, 51 confirmations matching new persisted orders, 279 explicit stock rejections, six intentional technical failures, zero unexpected technical failures. All 24 outcomes matched the hypotheses; all final stock values were nonnegative, 18/24 runs avoided overselling and 15/24 preserved inventory balance. All nine transactional runs preserved every invariant. The maintainer's independent auditor passed; the full archive was separately reconciled with the CSVs and selected logs. Public consolidated CSVs preserve all recorded rows; raw logs are excluded. Managed AWS validation remains pending.
+
+See [formal local evidence and analysis](experiments/results/local/formal/formal-20261212T125716Z-3fQwq4/README.md).
 
 ### Managed AWS setup (pending)
 
