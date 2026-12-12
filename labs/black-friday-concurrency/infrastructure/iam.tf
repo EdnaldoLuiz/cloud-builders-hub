@@ -1,8 +1,8 @@
 # The runtime is not an infrastructure operator.
 resource "aws_iam_role" "app" {
-  name               = "${var.lab_name}-ec2"
+  name = "${var.lab_name}-ec2"
   assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { Service = "ec2.amazonaws.com" }
@@ -27,9 +27,9 @@ locals {
   # Shared business permissions; the local app policy omits artifact downloads.
   business_statements = [
     {
-      Sid      = "ReadLabTables"
-      Effect   = "Allow"
-      Action   = ["dynamodb:DescribeTable", "dynamodb:ListTagsOfResource", "dynamodb:GetItem", "dynamodb:Scan"]
+      Sid    = "ReadLabTables"
+      Effect = "Allow"
+      Action = ["dynamodb:DescribeTable", "dynamodb:ListTagsOfResource", "dynamodb:GetItem", "dynamodb:Scan"]
       Resource = [
         aws_dynamodb_table.lab["products"].arn,
         aws_dynamodb_table.lab["orders"].arn
@@ -48,9 +48,9 @@ locals {
       Resource = [aws_dynamodb_table.lab["orders"].arn]
     },
     {
-      Sid      = "ReadCatalogImages"
-      Effect   = "Allow"
-      Action   = ["s3:GetObject"]
+      Sid    = "ReadCatalogImages"
+      Effect = "Allow"
+      Action = ["s3:GetObject"]
       Resource = [
         for filename in ["headphones.webp", "smartwatch.webp", "keyboard.webp", "mouse.webp"] :
         "${aws_s3_bucket.assets.arn}/images/${filename}"
@@ -60,10 +60,10 @@ locals {
 }
 
 resource "aws_iam_role_policy" "app" {
-  name   = "${var.lab_name}-runtime"
-  role   = aws_iam_role.app.id
+  name = "${var.lab_name}-runtime"
+  role = aws_iam_role.app.id
   policy = jsonencode({
-    Version   = "2012-10-17"
+    Version = "2012-10-17"
     Statement = concat(local.business_statements, [{
       Sid      = "DownloadApplicationArtifact"
       Effect   = "Allow"
@@ -78,7 +78,7 @@ resource "aws_iam_role_policy" "app" {
 resource "aws_iam_policy" "local_app" {
   name        = "${var.lab_name}-local-app"
   description = "DROP lab business operations for the local managed JVMs"
-  policy      = jsonencode({
+  policy = jsonencode({
     Version   = "2012-10-17"
     Statement = local.business_statements
   })

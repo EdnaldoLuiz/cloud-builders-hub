@@ -1,6 +1,6 @@
 # Terraform root configuration (6.3.4a)
 
-Status: implemented; formatting, provider initialization and validation pending. No AWS resources provisioned. Do not run plan/apply/destroy yet.
+Status: implemented; provider initialization, validate and three mock tests passed on the maintainer's machine. Formatting corrections committed; final fmt check and genuine dependency lock file pending. No AWS resources provisioned. Do not run plan/apply/destroy yet.
 
 The root configuration implements the approved disposable single-AZ lab: two ARM64 t4g.small EC2s, a dedicated VPC/public subnet, internet gateway, route table, no inbound rules, HTTPS-only outbound, two on-demand DynamoDB Standard tables, private encrypted S3 bucket and scoped IAM permissions. DNS to AmazonProvidedDNS is not filtered by security groups; no additional DNS egress rule is necessary for that resolver. No NAT, load balancer, EIP, public HTTP, SSH keys, log shipping or custom metrics. The S3 bucket is not force-destroyable and has no versioning configuration. DynamoDB uses default AWS-owned encryption, no PITR/streams/indexes. EC2 has IMDSv2, standard CPU credits, basic monitoring, encrypted 8 GiB gp3 volumes removed at termination. Validate AMI minimum root size and HTTPS package repositories before deployment.
 
@@ -14,7 +14,7 @@ Install Terraform CLI from the official HashiCorp distribution if necessary. Fro
 
 ```bash
 terraform version
-terraform -chdir=infrastructure fmt -check -diff
+terraform -chdir=infrastructure fmt -recursive -check -diff
 terraform -chdir=infrastructure init -backend=false
 terraform -chdir=infrastructure validate
 terraform -chdir=infrastructure test
@@ -24,3 +24,7 @@ terraform -chdir=infrastructure providers lock -platform=linux_amd64 -platform=l
 These steps download providers from the registry but do not require AWS credentials, a configured backend, state or cloud provisioning. Do not use plan as an offline validation; AMI/account lookups are real AWS API calls. If fmt reports differences, run fmt and show git diff; the assistant will record formatting corrections. Share the generated .terraform.lock.hcl file (not state, tfvars, credentials or plans) for commit, along with the command outputs. Do not fabricate checksums. No Java or Python behavior changed. The tests/lab.tftest.hcl suite uses only mock_provider and three plan runs: approved scope, invalid region and invalid account. Expected: three passed, zero failed. These assertions check configured inputs, not live AWS behavior. Live smoke remains mandatory.
 
 References: [AWS provider 6.74.0](https://registry.terraform.io/providers/hashicorp/aws/6.74.0), [EC2 instance](https://registry.terraform.io/providers/hashicorp/aws/6.74.0/docs/resources/instance), [DynamoDB table](https://registry.terraform.io/providers/hashicorp/aws/6.74.0/docs/resources/dynamodb_table), [transaction permissions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html), [VPC security groups](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html), [Terraform dependency lock](https://developer.hashicorp.com/terraform/language/files/dependency-lock).
+
+## Recorded offline validation
+
+Maintainer terminal output: Terraform 1.15.8 on linux_amd64, AWS provider 6.74.0 installed with HashiCorp signature, `validate` successful, and three mock plan tests passed (zero failed). `providers lock` succeeded for linux_amd64 and linux_arm64, but the generated lock file contents have not yet been supplied or committed. The initial recursive fmt check reported whitespace-only differences in iam.tf, main.tf and providers.tf; the exact displayed corrections were committed without semantic changes. Final recursive fmt check and lock file review remain pending. No real AWS plan, apply, destroy or resource provisioning performed.

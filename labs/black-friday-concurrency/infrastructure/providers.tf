@@ -21,7 +21,7 @@ locals {
   }
 
   bucket_name = "${var.lab_name}-assets-${var.bucket_suffix}"
-  tables      = {
+  tables = {
     products = "productId"
     orders   = "orderId"
   }
