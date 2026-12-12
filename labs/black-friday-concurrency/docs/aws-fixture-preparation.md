@@ -1,6 +1,6 @@
 # Managed fixture preparation (6.3.3b)
 
-Status: implemented; offline tests pending. Do not invoke live commands yet. Terraform, operator IAM and managed matrix are not implemented.
+Status: implemented and offline tests passed on 2026-12-12. Do not invoke live commands yet. Terraform, operator IAM and managed matrix are not implemented.
 
 The Python standard-library tool scripts/prepare_aws_experiment.py is separate from the emulator's shell scripts. It uses AWS CLI v2, not boto3. The operator profile is distinct from the application profile. No new runtime dependency or purchase-algorithm change.
 
@@ -36,3 +36,7 @@ python3 -B scripts/test_verify_evidence.py
 Expected 17 new Python tests and seven existing Python tests. Tests inject a fake AWS client or mock command calls; no AWS credentials, Terraform installation or live resource are required. The 105 Java tests from the previous step remain unchanged. The actual CLI, Terraform JSON and DynamoDB transaction behavior still need an authorized live smoke test.
 
 References: [Terraform JSON state representation](https://developer.hashicorp.com/terraform/internals/json-format), [AWS CLI endpoint configuration](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-endpoints.html), [DynamoDB transactions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html).
+
+## Recorded offline validation
+
+Maintainer-supplied terminal output on 2026-12-12 confirms checkout of `feat/black-friday-managed-fixtures` (already up to date; reviewed PR head `e5b57e6834e459316d988af9c2c806b9e21e237a`, not independently printed by the terminal). The preparation suite passed all 17 tests in 0.004 s; the existing evidence-auditor suite passed all seven tests in 0.024 s. The previously recorded local smoke batch was also re-audited successfully before switching branches: `EVIDENCE_VERIFIED phase=smoke runs=8 attempts=112 confirmed=17 out_of_stock=93 technical_failures=2`. The prior 105 Java tests remain unchanged and were not rerun in this step. Cumulative validated automated tests: 129 across the three suites. No live AWS API, actual managed reset, Terraform deployment or new experiment execution is evidenced by these results.
