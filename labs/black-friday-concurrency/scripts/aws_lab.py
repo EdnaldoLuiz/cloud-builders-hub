@@ -315,6 +315,7 @@ def plan(config, args):
         })
         print(review)
         print(f"PLAN_SAVED {target.name} create={counts['create']} update={counts['update']} no_op={counts['no-op']}")
+        print(f"PLAN_SHA256 {sha(plan_file)}")
         print("No apply performed. Review locally; do not publish the saved plan.")
 
 
@@ -362,13 +363,19 @@ def main():
     planning.add_argument("--ami")
     planning.add_argument("--az")
     subs.add_parser("status", help="Read-only state and basic instance/table status")
+    deployment = subs.add_parser("deploy", help="Reviewed deployment (disabled until cleanup is implemented)")
+    deployment.add_argument("--confirm", required=True)
+    deployment.add_argument("--plan-id", required=True)
+    deployment.add_argument("--approve-sha256", required=True)
     args = parser.parse_args()
     try:
         config = prep.Config.from_env(os.environ)
         if args.command == "plan":
             plan(config, args)
-        else:
+        elif args.command == "status":
             status(config)
+        else:
+            raise prep.Refusal("Deploy is disabled until lifecycle teardown and recovery are implemented")
     except KeyboardInterrupt:
         print("Interrupted; no apply performed", file=sys.stderr)
         return 130
