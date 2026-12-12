@@ -1,0 +1,9 @@
+# Example only. Never commit actual operator inputs or credentials.
+expected_account_id = "000000000000"
+operator_profile    = "drop-lab-operator"
+region              = "us-east-1"
+lab_name            = "drop-lab"
+owner               = "ednaldoluiz"
+bucket_suffix       = "0000000000000000"
+ami_id              = "ami-00000000000000000"
+availability_zone   = "us-east-1a"
