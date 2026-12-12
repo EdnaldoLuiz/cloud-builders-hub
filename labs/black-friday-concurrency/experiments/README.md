@@ -86,3 +86,7 @@ Local closure (step 5.10.5): a read-only Python standard-library auditor indepen
 Formal local batch `formal-20261212T125716Z-3fQwq4` completed on 2026-12-12 at tested commit `a55298707fac9987a63c4efc6b0e1c23bd7fd2d5`: 24 runs, 336 attempts, 51 confirmations matching new persisted orders, 279 explicit stock rejections, six intentional technical failures, zero unexpected technical failures. All 24 outcomes matched the hypotheses; all final stock values were nonnegative, 18/24 runs avoided overselling and 15/24 preserved inventory balance. All nine transactional runs preserved every invariant. The maintainer's independent auditor passed; the full archive was separately reconciled with the CSVs and selected logs. Public consolidated CSVs preserve all recorded rows; raw logs are excluded. Managed AWS validation remains pending.
 
 See [formal local evidence and analysis](results/local/formal/formal-20261212T125716Z-3fQwq4/README.md). Earlier paragraphs describe historical milestones and pending work at those milestones.
+
+## Managed AWS validation plan (approved scope)
+
+See the [AWS infrastructure and lifecycle plan](../infrastructure/README.md). Keep managed DynamoDB observations with local JVMs separate from demonstrations on two EC2 hosts. Preserve unexpected outcomes, including transaction contention, rather than requiring the emulator's exact HTTP counts. The existing local evidence is immutable. No managed resources or measurements exist yet.

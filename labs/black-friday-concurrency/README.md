@@ -666,9 +666,9 @@ Formal local batch `formal-20261212T125716Z-3fQwq4` completed on 2026-12-12 at t
 
 See [formal local evidence and analysis](experiments/results/local/formal/formal-20261212T125716Z-3fQwq4/README.md).
 
-### Managed AWS setup (pending)
+### Managed AWS setup (planned)
 
-Managed execution instructions are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
+The maintainer approved the low-cost, temporary AWS scope on 2026-12-12. See the [AWS infrastructure plan and lifecycle contract](infrastructure/README.md). The plan defines two t4g.small instances, two DynamoDB tables, private S3, SSM access, native CloudWatch metrics, standardized tags, cost assumptions and guarded Terraform lifecycle operations with protected local state. Application adaptations, executable scripts, Terraform configuration and live validation remain pending. Managed execution instructions are pending. Local execution requires no AWS account. Managed AWS execution is opt-in, uses dedicated tables and least-privilege IAM, and may incur charges. Before running, document the region, permissions, dated cost estimate, network exposure restrictions and explicit teardown of all provisioned resources (including load balancer and EC2-related resources if used). Never expose the intentionally unsafe variants to the public internet. No infrastructure has been provisioned.
 
 ## Limitations
 
