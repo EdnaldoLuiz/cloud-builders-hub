@@ -9,3 +9,16 @@ target/
 .env.*
 !.env.example
 *.log
+
+# Terraform generated/private files; commit .terraform.lock.hcl once generated.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+.terraform.tfstate.lock.info
+crash.log
+crash.*.log
