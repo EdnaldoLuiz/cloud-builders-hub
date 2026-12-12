@@ -1,6 +1,6 @@
 # Reviewed deployment and bootstrap (6.3.4b2)
 
-Status: implementation present; offline validation pending. The deploy CLI is deliberately disabled until start/stop/connect/destroy and recovery are implemented and tested. Do not invoke the internal function manually, apply Terraform or access AWS. No infrastructure provisioned.
+Status: implementation present; offline validation passed on 2026-12-12. The deploy CLI is deliberately disabled until start/stop/connect/destroy and recovery are implemented and tested. Do not invoke the internal function manually, apply Terraform or access AWS. No infrastructure provisioned.
 
 First deployment only. A plan ID and its full SHA-256 from PLAN_SAVED/PLAN_SHA256 must be explicitly approved, in addition to the exact account:region:lab confirmation. Recheck private state, plan manifest, committed configuration, input hashes, plan actions and actual Terraform plan variables; refuse existing state or a previous apply attempt. Recheck STS, collisions, reviewed AMI/AZ, local ports. Build a clean JAR in a private git archive of the reviewed lab subtree, preserving target evidence. Init the exact backend, recheck the plan, create lifecycle-in-progress and applied-once markers before apply, apply only the reviewed binary plan and back up state even on failure. No automatic rollback. On failure, leave markers and state for explicit recovery; fixture and matrix mutations also refuse lifecycle markers. No update or redeployment of an existing lab in this substep.
 
@@ -22,3 +22,7 @@ python3 -B scripts/test_verify_evidence.py
 ```
 
 Expected 14 new Python tests plus 53 previous Python tests. Bash syntax check and mocked commands only. Do not invoke the bootstrap script itself. The SSM command ID is stored privately as last-ssm-command.json before polling; command timeout or failed bootstrap must be reconciled, not retried automatically.
+
+## Recorded offline validation
+
+Maintainer-supplied terminal output on 2026-12-12 confirms checkout of `feat/black-friday-lab-manager-deploy` (already up to date; reviewed PR head `924c4a06dd6149a009571b40d07a6a800fa8ea25`, not independently printed by the terminal). Both Bash syntax checks succeeded, followed by all 14 deployment tests in 0.057 s, 17 Lab Manager tests in 0.012 s, 12 managed matrix tests in 0.028 s, 17 managed preparation tests in 0.004 s and seven local auditor tests in 0.031 s. Total: 67 passing Python tests. The previous 105 Java and three Terraform mock tests were not rerun; those components were unchanged. Cumulative validated automated tests: 175. These tests use simulated dependencies; no actual AWS API calls, Terraform plan/apply, EC2 installation, cloud resource creation or managed workload execution is evidenced by this output. The deployment CLI remains disabled pending teardown, recovery and permissions review. Real service integration still requires authorized validation.
