@@ -118,7 +118,8 @@ def run_matrix(config, app_profile, repetitions, confirm, writers_stopped):
     phase = "smoke" if repetitions == 1 else "formal"
     with prep.lifecycle_lock(config) as state:
         marker = config.directory / "matrix-in-progress"
-        prep.require(not os.path.lexists(marker), "Previous matrix requires manual reconciliation")
+        prep.require(not os.path.lexists(marker) and not os.path.lexists(config.directory / "lifecycle-in-progress"),
+                     "Previous matrix or lifecycle operation requires manual reconciliation")
         ids = prep.read_inventory(config, state)
         bucket = bucket_from_state(config, state)
         operator = prep.Aws(config)

@@ -357,8 +357,9 @@ def execute(args, config):
                 "Exact account:region:lab confirmation and writer-stop acknowledgment required")
     with lifecycle_lock(config) as state:
         if mutation:
-            require(not os.path.lexists(config.directory / "matrix-in-progress"),
-                    "Previous matrix requires manual reconciliation before mutation")
+            require(not any(os.path.lexists(config.directory / name) for name in
+                            ("matrix-in-progress", "lifecycle-in-progress")),
+                    "Previous matrix or lifecycle operation requires manual reconciliation before mutation")
         ids = read_inventory(config, state)
         aws = Aws(config)
         verify_identity(aws, config)
