@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.dynamodb.paginators.ScanIterable;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -21,7 +22,7 @@ class ManagedTableRoutingTests {
     @SuppressWarnings("unchecked")
     void productReadsAndBothWritesUseDedicatedTable() {
         var client = mock(DynamoDbClient.class);
-        when(client.getItem(any(Consumer.class))).thenReturn(GetItemResponse.builder().build());
+        when(client.getItem(org.mockito.ArgumentMatchers.<Consumer<GetItemRequest.Builder>>any())).thenReturn(GetItemResponse.builder().build());
         var repo = new ProductRepository(client, resources);
         repo.findById("product-1");
         repo.updateStock("product-1", 0);
@@ -52,6 +53,29 @@ class ManagedTableRoutingTests {
         var builder = PutItemRequest.builder();
         put.getValue().accept(builder);
         assertEquals(resources.ordersTable(), builder.build().tableName());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void paginatedReadsUseBothDedicatedTables() {
+        var client = mock(DynamoDbClient.class);
+        when(client.scanPaginator(org.mockito.ArgumentMatchers.<Consumer<ScanRequest.Builder>>any()))
+                .thenAnswer(invocation -> {
+                    Consumer<ScanRequest.Builder> consumer = invocation.getArgument(0);
+                    var builder = ScanRequest.builder();
+                    consumer.accept(builder);
+                    return new ScanIterable(client, builder.build());
+                });
+        when(client.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().build());
+
+        assertTrue(new ProductRepository(client, resources).findAll().isEmpty());
+        assertTrue(new OrderRepository(client, resources).findAll().isEmpty());
+
+        var requests = ArgumentCaptor.forClass(ScanRequest.class);
+        verify(client, times(2)).scan(requests.capture());
+        assertEquals(resources.productsTable(), requests.getAllValues().get(0).tableName());
+        assertEquals(resources.ordersTable(), requests.getAllValues().get(1).tableName());
+        assertTrue(requests.getAllValues().stream().allMatch(request -> Boolean.TRUE.equals(request.consistentRead())));
     }
 
     @Test

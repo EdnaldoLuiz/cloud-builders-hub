@@ -36,8 +36,13 @@ class ProductImageControllerTests {
                         .andReturn();
                 URI url = URI.create(result.getResponse().getHeader("Location"));
                 assertEquals("https", url.getScheme());
-                assertEquals("drop-lab-assets-example.s3.us-east-1.amazonaws.com", url.getHost());
-                assertEquals("/images/" + name, url.getPath());
+                // Both SDK addressing styles resolve to this exact bucket and object.
+                if ("drop-lab-assets-example.s3.us-east-1.amazonaws.com".equals(url.getHost())) {
+                    assertEquals("/images/" + name, url.getPath());
+                } else {
+                    assertEquals("s3.us-east-1.amazonaws.com", url.getHost());
+                    assertEquals("/drop-lab-assets-example/images/" + name, url.getPath());
+                }
                 assertTrue(url.getRawQuery().contains("X-Amz-Expires=300"));
                 assertTrue(url.getRawQuery().contains("X-Amz-Signature="));
             }
