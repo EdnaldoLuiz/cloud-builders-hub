@@ -17,9 +17,10 @@ terraform version
 terraform -chdir=infrastructure fmt -check -diff
 terraform -chdir=infrastructure init -backend=false
 terraform -chdir=infrastructure validate
+terraform -chdir=infrastructure test
 terraform -chdir=infrastructure providers lock -platform=linux_amd64 -platform=linux_arm64
 ```
 
-These steps download providers from the registry but do not require AWS credentials, a configured backend, state or cloud provisioning. Do not use plan as an offline validation; AMI/account lookups are real AWS API calls. If fmt reports differences, run fmt and show git diff; the assistant will record formatting corrections. Share the generated .terraform.lock.hcl file (not state, tfvars, credentials or plans) for commit, along with the command outputs. Do not fabricate checksums. No Java or Python behavior changed. Later use terraform test with mocked provider or equivalent contract checks; live smoke remains mandatory.
+These steps download providers from the registry but do not require AWS credentials, a configured backend, state or cloud provisioning. Do not use plan as an offline validation; AMI/account lookups are real AWS API calls. If fmt reports differences, run fmt and show git diff; the assistant will record formatting corrections. Share the generated .terraform.lock.hcl file (not state, tfvars, credentials or plans) for commit, along with the command outputs. Do not fabricate checksums. No Java or Python behavior changed. The tests/lab.tftest.hcl suite uses only mock_provider and three plan runs: approved scope, invalid region and invalid account. Expected: three passed, zero failed. These assertions check configured inputs, not live AWS behavior. Live smoke remains mandatory.
 
 References: [AWS provider 6.74.0](https://registry.terraform.io/providers/hashicorp/aws/6.74.0), [EC2 instance](https://registry.terraform.io/providers/hashicorp/aws/6.74.0/docs/resources/instance), [DynamoDB table](https://registry.terraform.io/providers/hashicorp/aws/6.74.0/docs/resources/dynamodb_table), [transaction permissions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html), [VPC security groups](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html), [Terraform dependency lock](https://developer.hashicorp.com/terraform/language/files/dependency-lock).
