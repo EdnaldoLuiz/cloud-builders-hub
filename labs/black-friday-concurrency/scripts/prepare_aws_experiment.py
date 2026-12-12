@@ -100,13 +100,14 @@ def private_path(path, directory=False):
 
 
 @contextlib.contextmanager
-def lifecycle_lock(config):
+def lifecycle_lock(config, allow_missing=False):
     directory = config.directory
     # Do not create an empty state directory or silently select another lab.
     for path in (directory.parents[2], directory.parents[1], directory.parent, directory):
         private_path(path, directory=True)
     state = directory / "terraform.tfstate"
-    private_path(state)
+    if not allow_missing or os.path.lexists(state):
+        private_path(state)
     fd = os.open(directory / "lifecycle.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
         private_path(directory / "lifecycle.lock")
