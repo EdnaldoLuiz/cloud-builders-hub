@@ -28,6 +28,7 @@ Keep mathematical explanations accessible: remaining units plus newly sold units
 - [Experiment plan](../../labs/black-friday-concurrency/experiments/README.md)
 - [Local reproduction guide](../../labs/black-friday-concurrency/docs/reproduction.md)
 - [Results organization](../../labs/black-friday-concurrency/experiments/results/README.md)
+- [Approved AWS infrastructure plan](../../labs/black-friday-concurrency/infrastructure/README.md)
 - [Verified formal local results](../../labs/black-friday-concurrency/experiments/results/local/formal/formal-20261212T125716Z-3fQwq4/README.md)
 
 The final title, diagrams, publication link, date, measured results and reproducible commit/tag will be added when available. The primary publication will be on AWS Builder Center. No private program materials or internal reporting details belong here.
