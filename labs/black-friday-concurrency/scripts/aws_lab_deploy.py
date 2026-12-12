@@ -61,6 +61,14 @@ def cloud(config, service, operation, **parameters):
             "--output", "json", service, operation]
     if parameters:
         args += ["--cli-input-json", json.dumps(parameters, separators=(",", ":"))]
+    if operation == "get-bucket-versioning":
+        # An unversioned bucket can produce an empty successful CLI response.
+        result = subprocess.run(args, env=prep.clean_environment(), capture_output=True,
+                                text=True, timeout=90, check=False)
+        require(result.returncode == 0, "Bucket versioning query failed")
+        value = json.loads(result.stdout) if result.stdout.strip() else {}
+        require(isinstance(value, dict), "Invalid bucket versioning response")
+        return value
     return prep.command_json(args, timeout=90)
 
 
@@ -134,6 +142,8 @@ def send_shell(config, ids, command, seconds=600):
                      Comment="DROP lab approved operation")
     command_id = response["Command"]["CommandId"]
     require(re.fullmatch(r"[0-9a-f-]{36}", command_id), "Unexpected SSM command ID")
+    # Record the command immediately; an interruption must leave a recovery ID.
+    lab.write_json(config.directory / "last-ssm-command.json", {"command_id": command_id, "instance_ids": ids})
     print(f"SSM_COMMAND {command_id}", flush=True)
     deadline = time.monotonic() + seconds + 90
     while time.monotonic() < deadline:
@@ -222,6 +232,8 @@ def deploy(config, args):
                f"-backend-config=path={state}", timeout=240)
         checked, _, _ = verified_plan(config, state, args.plan_id, args.approve_sha256)
         require(checked == file, "Plan changed")
+        lab.check_identity(aws, config)
+        lab.check_initial_collisions(aws, config)
         marker = directory / "lifecycle-in-progress"
         lab.write_json(marker, {"operation": "deploy", "plan_id": args.plan_id,
                                "started_at_utc": datetime.now(timezone.utc).isoformat()})

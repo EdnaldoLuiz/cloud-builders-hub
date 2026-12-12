@@ -19,7 +19,7 @@ actual=$(aws --region "$region" --endpoint-url "https://sts.$region.amazonaws.co
 [[ $actual == "$account" ]]
 
 # Install only the required runtime, not a full OS upgrade.
-dnf -y install java-25-amazon-corretto-headless
+dnf -y install java-25-amazon-corretto-headless > /var/log/drop-app-install.log 2>&1
 java_path=$(rpm -ql java-25-amazon-corretto-headless | grep '/bin/java$')
 [[ -x $java_path ]]
 "$java_path" -version
@@ -80,7 +80,7 @@ systemctl enable --now drop-app.service
 # Read-only HTTP readiness; no synthetic purchases or inventory changes.
 for ((i=0; i<60; i++)); do
   if systemctl is-active --quiet drop-app.service &&
-     curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8080/api/lab/info |
+     curl --noproxy '*' -fs --max-time 3 http://127.0.0.1:8080/api/lab/info |
        python3 -c 'import json,sys; assert json.load(sys.stdin)["strategy"] == "transactional"' &&
      curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:8080/api/products |
        python3 -c 'import json,sys; assert {p["productId"] for p in json.load(sys.stdin)} == {"headphone-001","smartwatch-001","keyboard-001","mouse-001"}'; then

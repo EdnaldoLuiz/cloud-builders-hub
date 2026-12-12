@@ -9,3 +9,16 @@ After apply, verify the complete Terraform inventory, table schema/tags and exac
 The operator still requires exact IAM policy and authorized app identity setup; no permission elevation or app policy attachment is performed here. SSM permissions must allow SendCommand only for the lab instances and AWS-RunShellScript, DescribeInstanceInformation/ListCommandInvocations; S3 operator needs the read configuration checks and conditional PutObject to approved keys. AL2023 ships AWS CLI v2 and typically SSM Agent, but verify live. Corretto package availability, AMI, remote runtime, real AWS CLI and Terraform outputs remain subject to authorized validation. Source: [Corretto installation](https://docs.aws.amazon.com/corretto/latest/corretto-25-ug/amazon-linux-install.html), [AL2023 AWS CLI](https://docs.aws.amazon.com/linux/al2023/ug/awscli2.html), [SSM Run Command](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html).
 
 Next: lifecycle stop/start/connect and destruction with explicit recovery, permission documentation and authorization before enabling deploy. A failed apply/bootstrap can retain billable resources; never infer cleanup from failure.
+
+## Offline validation
+
+```bash
+bash -n scripts/aws-lab.sh infrastructure/bootstrap-app.sh
+python3 -B scripts/test_aws_lab_deploy.py
+python3 -B scripts/test_aws_lab.py
+python3 -B scripts/test_aws_matrix.py
+python3 -B scripts/test_prepare_aws_experiment.py
+python3 -B scripts/test_verify_evidence.py
+```
+
+Expected 14 new Python tests plus 53 previous Python tests. Bash syntax check and mocked commands only. Do not invoke the bootstrap script itself. The SSM command ID is stored privately as last-ssm-command.json before polling; command timeout or failed bootstrap must be reconciled, not retried automatically.
