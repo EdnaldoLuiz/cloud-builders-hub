@@ -6,6 +6,8 @@ import io.github.ednaldoluiz.blackfriday.exception.ProductNotFoundException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import io.github.ednaldoluiz.blackfriday.config.LabResources;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -15,17 +17,24 @@ import software.amazon.awssdk.services.dynamodb.model.ReturnValuesOnConditionChe
 @Repository
 public class ProductRepository {
 
-    private static final String TABLE_NAME = "Products";
-
     private final DynamoDbClient dynamoDb;
 
+    private final String tableName;
+
+    /** Convenience constructor for direct local test fixtures. */
     public ProductRepository(DynamoDbClient dynamoDb) {
+        this(dynamoDb, LabResources.local());
+    }
+
+    @Autowired
+    public ProductRepository(DynamoDbClient dynamoDb, LabResources resources) {
         this.dynamoDb = dynamoDb;
+        this.tableName = resources.productsTable();
     }
 
     public Optional<Product> findById(String productId) {
         var response = dynamoDb.getItem(request -> request
-                .tableName(TABLE_NAME)
+                .tableName(tableName)
                 .key(productKey(productId))
                 .consistentRead(true));
 
@@ -38,7 +47,7 @@ public class ProductRepository {
 
     public List<Product> findAll() {
         return dynamoDb.scanPaginator(request -> request
-                        .tableName(TABLE_NAME)
+                        .tableName(tableName)
                         .consistentRead(true))
                 .items()
                 .stream()
@@ -52,7 +61,7 @@ public class ProductRepository {
      */
     public void updateStock(String productId, int stock) {
         dynamoDb.updateItem(request -> request
-                .tableName(TABLE_NAME)
+                .tableName(tableName)
                 .key(productKey(productId))
                 .updateExpression("SET #stock = :stock")
                 .conditionExpression("attribute_exists(productId)")
@@ -69,7 +78,7 @@ public class ProductRepository {
     public void decrementStockIfAvailable(String productId) {
         try {
             dynamoDb.updateItem(request -> request
-                    .tableName(TABLE_NAME)
+                    .tableName(tableName)
                     .key(productKey(productId))
                     .updateExpression("SET #stock = #stock - :one")
                     .conditionExpression("attribute_exists(productId) AND #stock > :zero")
