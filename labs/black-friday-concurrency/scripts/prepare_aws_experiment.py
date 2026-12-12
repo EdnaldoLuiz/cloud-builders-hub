@@ -228,6 +228,8 @@ def verify_identity(aws, config):
 
 def verify_stopped_instances(aws, config, ids):
     response = aws("ec2", "describe-instances", InstanceIds=ids)
+    require(all(reservation.get("OwnerId") == config.account for reservation in response["Reservations"]),
+            "Unexpected EC2 reservation owner")
     instances = [instance for reservation in response["Reservations"]
                  for instance in reservation["Instances"]]
     require(sorted(instance["InstanceId"] for instance in instances) == sorted(ids),
@@ -249,7 +251,8 @@ def verify_local_ports():
 
 
 def get_item(aws, table, key):
-    return aws("dynamodb", "get-item", TableName=table, Key=key, ConsistentRead=True).get("Item")
+    return aws("dynamodb", "get-item", TableName=table, Key=key, ConsistentRead=True,
+               ReturnConsumedCapacity="TOTAL").get("Item")
 
 
 def read_product(aws, config, product_id, name):
@@ -292,7 +295,7 @@ def transact(aws, actions):
     require(0 < len(actions) <= 100, "Fixture transaction size outside safe bounds")
     # One immutable token, one invocation; do not retry an ambiguous outcome.
     aws("dynamodb", "transact-write-items", TransactItems=actions,
-        ClientRequestToken=str(uuid.uuid4()))
+        ClientRequestToken=str(uuid.uuid4()), ReturnConsumedCapacity="TOTAL")
 
 
 def seed(aws, config):

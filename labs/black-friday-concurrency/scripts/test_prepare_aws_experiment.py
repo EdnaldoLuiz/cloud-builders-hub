@@ -52,7 +52,7 @@ class FakeAws:
             name = params["ResourceArn"].split("/")[-1]
             return {"Tags": [] if self.missing_tags else tag_list(CONFIG.tags(name))}
         if operation == "describe-instances":
-            return {"Reservations": [{"Instances": [
+            return {"Reservations": [{"OwnerId": CONFIG.account, "Instances": [
                 {"InstanceId": instance, "State": {"Name": "running" if self.running else "stopped"},
                  "Tags": tag_list(CONFIG.tags(f"{CONFIG.name}-app-0{index}"))}
                 for index, instance in enumerate(IDS, 1)]}]}
@@ -204,6 +204,29 @@ class PreparationTests(unittest.TestCase):
             p.reset(self.aws, CONFIG, "A")
         self.assertEqual(1, len(self.aws.transactions))
         self.assertEqual(p.n(0), self.aws.products[p.PRODUCT]["stock"])
+
+    def test_reset_refuses_excessive_orders_before_mutating(self):
+        self.aws.orders = {f"order-{index}": order(f"order-{index}") for index in range(99)}
+        with self.assertRaises(p.Refusal):
+            p.reset(self.aws, CONFIG, "A")
+        self.assertFalse(self.aws.transactions)
+
+    def test_running_ec2_blocks_entire_reset(self):
+        self.aws.running = True
+        args = p.argparse.Namespace(command="B", confirm=CONFIG.confirmation, writers_stopped=True)
+        with patch.object(p, "lifecycle_lock", return_value=contextlib.nullcontext("state")), \
+                patch.object(p, "read_inventory", return_value=IDS), \
+                patch.object(p, "Aws", return_value=self.aws), \
+                patch.object(p, "verify_local_ports"), self.assertRaises(p.Refusal):
+            p.execute(args, CONFIG)
+        self.assertFalse(self.aws.transactions)
+        self.assertNotIn("get-item", [c[1] for c in self.aws.calls])
+
+    def test_requires_capacity_response_for_empty_get_and_transaction(self):
+        p.reset(self.aws, CONFIG, "A")
+        for _, operation, params in self.aws.calls:
+            if operation in ("get-item", "transact-write-items"):
+                self.assertEqual("TOTAL", params["ReturnConsumedCapacity"])
 
     def test_cli_uses_explicit_profile_endpoint_and_no_auto_pagination(self):
         with patch.object(p, "command_json", return_value={}) as command:
