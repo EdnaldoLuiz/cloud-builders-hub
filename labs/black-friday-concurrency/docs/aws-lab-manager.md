@@ -16,6 +16,16 @@ bash scripts/aws-lab.sh plan --new-lab --ami <reviewed-ami-id> --az <reviewed-az
 bash scripts/aws-lab.sh status
 ```
 
-Offline tests will mock cloud and Terraform commands. No AWS credentials required. The new initial-collision listings require read permissions to DynamoDB ListTables, EC2 DescribeImages/DescribeInstanceTypeOfferings/DescribeInstances/DescribeVpcs, S3 ListAllMyBuckets and IAM ListRoles/ListInstanceProfiles/ListPolicies; full operator policy is still pending. These are read-only calls, not authorization to create resources.
+Offline validation from the lab directory:
+
+```bash
+bash -n scripts/aws-lab.sh
+python3 -B scripts/test_aws_lab.py
+python3 -B scripts/test_aws_matrix.py
+python3 -B scripts/test_prepare_aws_experiment.py
+python3 -B scripts/test_verify_evidence.py
+```
+
+Expected 17 new tests and the existing 36 Python tests. The tests mock cloud and Terraform commands. No AWS credentials required. The new initial-collision listings require read permissions to DynamoDB ListTables, EC2 DescribeImages/DescribeInstanceTypeOfferings/DescribeInstances/DescribeVpcs, S3 ListAllMyBuckets and IAM ListRoles/ListInstanceProfiles/ListPolicies; full operator policy is still pending. These are read-only calls, not authorization to create resources.
 
 References: [Terraform plan](https://developer.hashicorp.com/terraform/cli/commands/plan), [init](https://developer.hashicorp.com/terraform/cli/commands/init), [local backend](https://developer.hashicorp.com/terraform/language/backend/local), [JSON format](https://developer.hashicorp.com/terraform/internals/json-format).

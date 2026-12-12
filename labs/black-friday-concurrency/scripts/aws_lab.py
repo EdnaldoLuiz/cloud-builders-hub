@@ -119,7 +119,7 @@ def tf(*args, accepted=(0,), timeout=180):
                             env=env, capture_output=True, text=True,
                             timeout=timeout, check=False)
     require(result.returncode in accepted,
-            f"Terraform {args[0]} failed (exit {result.returncode}); inspect private diagnostics")
+            f"Terraform {args[0]} failed (exit {result.returncode}); do not retry blindly")
     return result.stdout
 
 
@@ -277,6 +277,7 @@ def plan(config, args):
         aws = prep.Aws(config)
         check_identity(aws, config)
         if os.path.lexists(state):
+            require(not args.new_lab, "Existing state: do not use --new-lab")
             state_inventory(config, state)
             prep.verify_identity(aws, config)
             backup_state(state, directory)
@@ -295,15 +296,21 @@ def plan(config, args):
         target = plans / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + secrets.token_hex(6))
         ensure_directory(target)
         plan_file = target / "review.tfplan"
+        require(configuration_fingerprint() == fingerprint, "Configuration changed during initialization")
+        initial = not state.exists()
+        previous_state_hash = sha(state) if state.exists() else None
         tf("plan", "-input=false", "-lock-timeout=30s", "-detailed-exitcode", "-no-color",
            f"-var-file={inputs}", f"-out={plan_file}", accepted=(0, 2), timeout=300)
         prep.private_path(plan_file)
-        counts = inspect_plan(tf_json("show", "-json", plan_file), not state.exists())
+        counts = inspect_plan(tf_json("show", "-json", plan_file), initial)
+        require(configuration_fingerprint() == fingerprint, "Configuration changed during planning")
+        require((sha(state) if state.exists() else None) == previous_state_hash,
+                "State changed during planning; reconcile before proceeding")
         review = tf("show", "-no-color", plan_file)
         # Review privately in the terminal; never include this in public evidence.
         write_json(target / "manifest.json", {
             "identity": config.confirmation, "fingerprint": fingerprint, "input_sha256": sha(inputs),
-            "state_sha256": sha(state) if state.exists() else None, "plan_sha256": sha(plan_file),
+            "state_sha256": previous_state_hash, "plan_sha256": sha(plan_file),
             "counts": counts, "created_at_utc": datetime.now(timezone.utc).isoformat(),
         })
         print(review)
