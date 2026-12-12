@@ -1,6 +1,6 @@
 # Black Friday Concurrency Lab
 
-Status: In progress — strategies, preparation, runner and controlled fixtures validated; complete local matrix and structured evidence tooling implemented; eight-plan smoke matrix and 81 automated tests validated; final reproduction guide and independent evidence audit implemented; audit validation, formal runs and managed AWS execution pending.
+Status: In progress — local implementation and preliminary evidence audit validated; formal repetitions and managed AWS validation pending.
 
 ## Problem and learning objective
 
@@ -654,7 +654,11 @@ Each run directory contains summary.csv, attempts.csv, orders.csv (before/after)
 
 ### Local lab closure (step 5.10.5)
 
-The [reproduction guide](docs/reproduction.md) consolidates current setup, storefront use, regression tests, matrix execution, read-only evidence audit, preservation and cleanup. The independent Python standard-library auditor and seven synthetic audit tests are implemented; actual smoke directory validation is still pending. No application code or workload semantics changed. Review identified stale status text and the risk of losing ignored evidence during Maven clean; the guide explicitly distinguishes historical steps and requires preserving batches. Local-only evidence cannot establish managed-service behavior, natural race frequency, production correctness or performance. No formal run has been started.
+The [reproduction guide](docs/reproduction.md) consolidates current setup, storefront use, regression tests, matrix execution, read-only evidence audit, preservation and cleanup. The independent Python standard-library auditor and seven synthetic audit tests passed validation.
+
+Maintainer terminal output confirms seven Python audit tests passed in 0.029 s (OK) and the existing smoke batch `smoke-20261211T014741Z-fsFAWG` returned `EVIDENCE_VERIFIED phase=smoke runs=8 attempts=112 confirmed=17 out_of_stock=93 technical_failures=2`. The batch was copied outside target to a local backup directory; the copy command reported no error. The audit ran against existing files without repeating purchases. Combined with the prior 81 Java test reports, this establishes 88 passing automated tests across the two suites (not one combined build). Raw files were audited in the maintainer's environment, not independently transferred for review. No formal or managed AWS measurements are claimed.
+
+ No application code or workload semantics changed. Review identified stale status text and the risk of losing ignored evidence during Maven clean; the guide explicitly distinguishes historical steps and requires preserving batches. Local-only evidence cannot establish managed-service behavior, natural race frequency, production correctness or performance. No formal run has been started. Local implementation acceptance is complete, pending merge of the closing PR.
 
 ### Managed AWS setup (pending)
 

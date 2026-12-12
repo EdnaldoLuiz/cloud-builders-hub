@@ -1,6 +1,6 @@
 # Article 001 — The Black Friday Experiment
 
-Status: In progress. Local smoke observations are available; formal experiments and article publication remain pending.
+Status: In progress. Local implementation and smoke evidence audit validated; formal experiments and article publication remain pending.
 
 Working title: *It Was Black Friday. One Product Left. Two Customers Bought It. How?*
 

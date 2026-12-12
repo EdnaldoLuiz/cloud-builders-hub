@@ -1,6 +1,6 @@
 # Reproduce the local Black Friday lab
 
-Status: In progress — local smoke matrix and 81 Java tests validated; independent evidence audit awaits validation. Formal repetitions and managed AWS validation are separate stages.
+Status: In progress — local smoke matrix and 81 Java tests validated; independent evidence audit and seven Python tests validated. Formal repetitions and managed AWS validation are separate stages.
 
 ## Prerequisites
 
