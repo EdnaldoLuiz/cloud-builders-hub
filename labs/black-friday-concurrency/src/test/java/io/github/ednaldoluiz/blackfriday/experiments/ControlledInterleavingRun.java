@@ -1,6 +1,8 @@
 package io.github.ednaldoluiz.blackfriday.experiments;
 
 import io.github.ednaldoluiz.blackfriday.model.Order;
+import io.github.ednaldoluiz.blackfriday.config.LabResources;
+import io.github.ednaldoluiz.blackfriday.config.ManagedLabGuard;
 import io.github.ednaldoluiz.blackfriday.repository.OrderRepository;
 import io.github.ednaldoluiz.blackfriday.repository.ProductRepository;
 import java.net.InetSocketAddress;
@@ -44,10 +46,10 @@ class ControlledInterleavingRun {
     }
 
     record Snapshot(int stock, List<Order> orders) {
-        static Snapshot read(DynamoDbClient client) {
-            int stock = new ProductRepository(client).findById(ConcurrentPurchaseRunner.PRODUCT)
+        static Snapshot read(DynamoDbClient client, LabResources resources) {
+            int stock = new ProductRepository(client, resources).findById(ConcurrentPurchaseRunner.PRODUCT)
                     .orElseThrow().stock();
-            var orders = new OrderRepository(client).findAll().stream()
+            var orders = new OrderRepository(client, resources).findAll().stream()
                     .filter(o -> ConcurrentPurchaseRunner.PRODUCT.equals(o.productId())).toList();
             return new Snapshot(stock, orders);
         }
@@ -59,13 +61,35 @@ class ControlledInterleavingRun {
             throw new IllegalArgumentException("Stop all writers, prepare dedicated data and confirm explicitly");
         }
         Plan plan = Plan.from(System.getProperty("lab.controlled.experiment", ""));
+        String environment = System.getProperty("lab.controlled.environment", "local");
+        if (!List.of("local", "aws").contains(environment)) {
+            throw new IllegalArgumentException("Use local or aws experiment environment");
+        }
+        ManagedRunConfig managed = environment.equals("aws") ? ManagedRunConfig.from(System.getenv()) : null;
+        String output = System.getProperty("lab.evidence.dir", "");
+        if (managed != null && (output.isBlank()
+                || !Path.of(output).toAbsolutePath().normalize().startsWith(
+                        Path.of("target", "aws-experiment-evidence").toAbsolutePath().normalize()))) {
+            throw new IllegalStateException("Managed run requires a dedicated AWS evidence directory");
+        }
+        if (managed != null && !Files.isDirectory(Path.of(output))) {
+            throw new IllegalStateException("Create the AWS run evidence directory first");
+        }
+        LabResources resources = managed == null ? LabResources.local() : managed.resources();
         for (int port : plan.ports()) {
             try (var probe = new ServerSocket()) {
                 probe.bind(new InetSocketAddress("127.0.0.1", port));
             }
         }
-        try (var client = localClient()) {
-            Snapshot before = Snapshot.read(client);
+        try (var credentials = managed == null ? null :
+                     software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider.create(
+                             managed.environment().getRequiredProperty("lab.aws.app-profile"));
+             var client = managed == null ? localClient() : ManagedLabGuard.client(credentials)) {
+            if (managed != null) {
+                ManagedLabGuard.verify(managed.environment(), resources, credentials, client);
+                System.out.println("MANAGED_PREFLIGHT verified dedicated tables and account");
+            }
+            Snapshot before = Snapshot.read(client, resources);
             assertEquals(plan.initialStock(), before.stock(), "Prepare the correct scenario before this run");
             var expectedBaseline = plan.mode().equals("collision")
                     ? List.of(new Order(ControlledServer.COLLISION_ID, ConcurrentPurchaseRunner.PRODUCT,
@@ -73,7 +97,6 @@ class ControlledInterleavingRun {
             assertEquals(expectedBaseline, before.orders(), "Incorrect baseline orders; no purchases sent");
             System.out.println("BASELINE experiment=" + plan.experiment() + " " + before);
 
-            String output = System.getProperty("lab.evidence.dir", "");
             Path evidence = output.isBlank() ? null : Path.of(output).toAbsolutePath();
             var logs = evidence == null
                     ? Files.createTempDirectory(Path.of("target"), "controlled-" + plan.experiment() + "-").toAbsolutePath()
@@ -86,7 +109,7 @@ class ControlledInterleavingRun {
                 List<ReadBarrier.Arrival> arrivals = List.of();
                 try {
                     for (int port : plan.ports()) {
-                        startChild(plan, port, barrier == null ? 0 : barrier.port(), logs, children);
+                        startChild(plan, port, barrier == null ? 0 : barrier.port(), logs, children, environment);
                     }
                     if (barrier != null) {
                         barrier.start();
@@ -102,7 +125,7 @@ class ControlledInterleavingRun {
                     stopChildren(children);
                 }
 
-                Snapshot after = Snapshot.read(client);
+                Snapshot after = Snapshot.read(client, resources);
                 var baselineIds = before.orders().stream().map(Order::orderId).toList();
                 var newOrders = after.orders().stream().filter(o -> !baselineIds.contains(o.orderId())).toList();
                 System.out.printf("FINAL stock=%d newOrders=%d existingOrders=%d%n",
@@ -118,7 +141,8 @@ class ControlledInterleavingRun {
                 }
                 var evaluation = ExperimentEvidence.evaluate(plan, before, after, run, arrivals, collisionVerified);
                 if (evidence != null) {
-                    ExperimentEvidence.write(evidence, plan, before, after, run, arrivals, evaluation);
+                    ExperimentEvidence.write(evidence, plan, before, after, run, arrivals, evaluation,
+                            managed == null ? "local" : "aws-local-jvm");
                 }
                 System.out.println("INVARIANTS " + evaluation);
                 assertTrue(evaluation.expectedOutcomeMatches(),
@@ -136,7 +160,7 @@ class ControlledInterleavingRun {
     }
 
     private static void startChild(Plan plan, int port, int barrierPort, Path logs,
-                                   List<Process> children) throws Exception {
+                                   List<Process> children, String environment) throws Exception {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         String classpath = System.getProperty("surefire.test.class.path");
         if (classpath == null || classpath.isBlank()) {
@@ -144,7 +168,7 @@ class ControlledInterleavingRun {
         }
         Path log = logs.resolve("server-" + port + ".log");
         Process process = new ProcessBuilder(java, "-cp", classpath, ControlledServer.class.getName(),
-                plan.strategy(), Integer.toString(port), plan.mode(), Integer.toString(barrierPort))
+                plan.strategy(), Integer.toString(port), plan.mode(), Integer.toString(barrierPort), environment)
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         children.add(process);
         String marker = "CONTROLLED_READY pid=" + process.pid() + " port=" + port;

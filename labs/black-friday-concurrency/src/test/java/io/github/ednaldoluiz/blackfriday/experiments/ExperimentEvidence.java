@@ -65,6 +65,16 @@ final class ExperimentEvidence {
                       ControlledInterleavingRun.Snapshot before, ControlledInterleavingRun.Snapshot after,
                       ConcurrentPurchaseRunner.Run run, List<ReadBarrier.Arrival> arrivals,
                       Evaluation evaluation) throws IOException {
+        write(dir, plan, before, after, run, arrivals, evaluation, "local");
+    }
+
+    static void write(Path dir, ControlledInterleavingRun.Plan plan,
+                      ControlledInterleavingRun.Snapshot before, ControlledInterleavingRun.Snapshot after,
+                      ConcurrentPurchaseRunner.Run run, List<ReadBarrier.Arrival> arrivals,
+                      Evaluation evaluation, String environment) throws IOException {
+        if (!List.of("local", "aws-local-jvm").contains(environment)) {
+            throw new IllegalArgumentException("Unknown evidence environment");
+        }
         String repetition = System.getProperty("lab.evidence.repetition", "");
         String phase = System.getProperty("lab.evidence.phase", "smoke");
         String commit = System.getProperty("lab.evidence.commit", "");
@@ -95,7 +105,7 @@ final class ExperimentEvidence {
                         "technical_failures", "expected_technical_failures", "final_stock", "final_orders",
                         "new_orders", "oversold_units", "nonnegative_stock", "no_overselling",
                         "inventory_balance", "baseline_unchanged", "confirmed_ids_match", "expected_outcome_matches"),
-                row(runId, phase, plan.experiment(), repetition, "local", commit, run.startedAt(),
+                row(runId, phase, plan.experiment(), repetition, environment, commit, run.startedAt(),
                         System.getProperty("java.runtime.version"), SpringBootVersion.getVersion(), plan.strategy(),
                         plan.mode(), plan.ports().size(), plan.ports().stream().map(String::valueOf)
                                 .collect(Collectors.joining(";")), before.stock(), before.orders().size(),

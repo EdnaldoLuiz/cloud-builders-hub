@@ -19,8 +19,8 @@ public final class ControlledServer {
     static final Instant COLLISION_TIME = Instant.parse("2026-01-01T00:00:00Z");
 
     public static void main(String[] args) {
-        if (args.length != 4) {
-            throw new IllegalArgumentException("Expected strategy, port, fixture mode and barrier port");
+        if (args.length != 4 && args.length != 5) {
+            throw new IllegalArgumentException("Expected strategy, port, fixture mode, barrier port and optional environment");
         }
         String strategy = args[0];
         int port = Integer.parseInt(args[1]);
@@ -30,10 +30,20 @@ public final class ControlledServer {
         var app = mode.equals("none")
                 ? new SpringApplication(BlackFridayConcurrencyApplication.class)
                 : new SpringApplication(BlackFridayConcurrencyApplication.class, Fixtures.class);
-        app.run("--spring.profiles.active=local", "--server.address=127.0.0.1",
+        String environment = args.length == 5 ? args[4] : "local";
+        if (!java.util.List.of("local", "aws").contains(environment)) {
+            throw new IllegalArgumentException("Unknown controlled environment");
+        }
+        var arguments = new java.util.ArrayList<>(java.util.List.of(
+                "--spring.profiles.active=" + environment, "--server.address=127.0.0.1",
                 "--server.port=" + port, "--lab.purchase-strategy=" + strategy,
                 "--lab.controlled.mode=" + mode, "--lab.controlled.barrier-port=" + barrierPort,
-                "--spring.main.banner-mode=off");
+                "--spring.main.banner-mode=off"));
+        if ("aws".equals(environment)) {
+            ManagedRunConfig.from(System.getenv()).properties().forEach((key, value) ->
+                    arguments.add("--" + key + "=" + value));
+        }
+        app.run(arguments.toArray(String[]::new));
         System.out.printf("CONTROLLED_READY pid=%d port=%d%n", ProcessHandle.current().pid(), port);
     }
 
