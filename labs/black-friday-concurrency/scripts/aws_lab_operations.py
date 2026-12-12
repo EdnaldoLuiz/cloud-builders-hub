@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import shlex
 import signal
 import subprocess
 import time
@@ -91,7 +92,7 @@ def health_command(checksum, start=False):
         "exit 1",
     ]
     # Bash pipefail is needed to avoid accepting failed HTTP requests.
-    return "bash -c " + __import__("shlex").quote("set -euo pipefail\n" + "\n".join(lines))
+    return "bash -c " + shlex.quote("set -euo pipefail\n" + "\n".join(lines))
 
 
 STOP_COMMAND = """set -eu
@@ -99,7 +100,8 @@ systemctl disable --now drop-app.service
 test "$(systemctl show -p ActiveState --value drop-app.service)" = inactive
 test "$(systemctl show -p MainPID --value drop-app.service)" = 0
 test "$(systemctl show -p UnitFileState --value drop-app.service)" = disabled
-test -z "$(ss -H -ltn 'sport = :8080')"
+listeners=$(ss -H -ltn 'sport = :8080')
+test -z "$listeners"
 echo DROP_STOPPED
 """
 

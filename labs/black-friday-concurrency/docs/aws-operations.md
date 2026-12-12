@@ -21,3 +21,17 @@ bash scripts/aws-lab.sh status --probe
 ```
 
 Additional operator permissions: ec2:StartInstances and StopInstances on the two verified hosts, ssm:DescribeSessions, StartSession scoped to those hosts and AWS-StartPortForwardingSession, session termination scoped to own sessions, plus existing SSM command/read permissions. Complete policy and live integration are pending. References: [EC2 stop/start](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Stop_Start.html), [SSM port forwarding](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-sessions-start.html), [DescribeSessions](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_DescribeSessions.html).
+
+## Offline validation
+
+```bash
+bash -n scripts/aws-lab.sh && bash -n infrastructure/bootstrap-app.sh
+python3 -B scripts/test_aws_lab_operations.py
+python3 -B scripts/test_aws_lab_deploy.py
+python3 -B scripts/test_aws_lab.py
+python3 -B scripts/test_aws_matrix.py
+python3 -B scripts/test_prepare_aws_experiment.py
+python3 -B scripts/test_verify_evidence.py
+```
+
+Expected 16 new tests plus 67 existing Python tests. No real AWS/SSM session, Terraform plan/apply or EC2 mutation. The shared lock test uses a temporary local directory only. Do not run operational commands until the live validation gate.
