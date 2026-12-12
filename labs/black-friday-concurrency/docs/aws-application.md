@@ -1,6 +1,6 @@
 # Managed application configuration
 
-Status: In progress — step 6.3.2 implemented; local regression and offline tests pending. No managed resources or credentials are needed to validate this change.
+Status: Step 6.3.2 implemented and validated locally on 2026-12-12. Live AWS validation remains pending. No managed resources or credentials are needed to validate this change.
 
 Local profile remains the default, uses Products and Orders on DynamoDB Local, dummy credentials and packaged images. The four purchase strategies and API contracts are unchanged. The S3 SDK module is versioned by the existing AWS SDK BOM.
 
@@ -35,6 +35,10 @@ RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 python3 -B scripts/test_verify_evidence.py
 ```
 
-Expected 95 Java tests (81 previous + 14 configuration, repository-routing and image tests), seven Python tests, no failures/errors/skips. AWS-related tests use mocks and synthetic signing credentials, not live endpoints. The managed executor, account verification and infrastructure are not implemented in this step. Before formal AWS runs, verify the actual credential chain, least-privilege policies, S3 object delivery, connectivity and cleanup in an explicitly authorized smoke run.
+Expected 95 Java tests (81 previous + 14 configuration, repository-routing and image tests), seven Python tests, no failures/errors/skips.
+
+### Recorded local validation
+
+Maintainer-supplied terminal output for the implementation branch (reviewed head `4374d432841626aaf1d5b78f3abd76cfe2e4cd12`; the terminal excerpt does not independently record the checkout SHA): Maven reported 95 tests, zero failures, errors or skips, BUILD SUCCESS, executable JAR repackaged, total time 11.253 s, completed 2026-12-12T16:25:05-03:00. The separate Python evidence-auditor suite reported seven tests in 0.047 s, OK. Total: 102 passing automated tests across two suites. No new formal experiment batch, manual browser check or live AWS validation is evidenced by these excerpts. The AWS-related tests use mocks and synthetic signing credentials, not live endpoints. The managed executor, account verification and infrastructure are not implemented in this step. Before formal AWS runs, verify the actual credential chain, least-privilege policies, S3 object delivery, connectivity and cleanup in an explicitly authorized smoke run.
 
 Reference: [AWS SDK for Java 2.x — presigned URLs](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/examples-s3-presign.html), [endpoint configuration](https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/endpoint-config.html).
