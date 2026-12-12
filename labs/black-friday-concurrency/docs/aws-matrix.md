@@ -1,6 +1,6 @@
 # Managed matrix and evidence audit (6.3.3c)
 
-Status: implemented; offline validation pending. Do not run against AWS yet. Terraform, operator/app IAM and authorized provisioning are still pending.
+Status: implemented and offline validation passed on 2026-12-12. Do not run against AWS yet. Terraform, operator/app IAM and authorized provisioning are still pending.
 
 The managed matrix reuses the eight existing controlled plans. Smoke = one repetition (8 runs, 112 attempted purchases); formal = three (24 runs, 336 attempted purchases if completed). Local JVMs use managed DynamoDB; this is not the two-EC2 demonstration. The separate EC2 demonstration remains part of live validation. No local runner, purchase strategy or historical formal evidence changes.
 
@@ -21,3 +21,7 @@ python3 -B scripts/test_verify_evidence.py
 ```
 
 Expected 12 new tests, 17 preparation tests, seven local auditor tests. No Java changes, so prior 105 Java tests remain unchanged. No real AWS or Terraform invocation in these tests. Live validation and integration of the lock/marker into the lifecycle manager remain prerequisites.
+
+## Recorded offline validation
+
+Maintainer-supplied terminal output on 2026-12-12 confirms checkout of `feat/black-friday-managed-matrix` (already up to date; reviewed PR head `35764bce7a1d07f1633e5d1ef35841fea8b1cbdf`, not independently printed by the terminal). The managed matrix/auditor suite passed 12 tests in 0.033 s, the preparation suite passed 17 tests in 0.004 s, and the local auditor suite passed seven tests in 0.024 s. Total: 36 passing Python tests; the unchanged 105 Java tests were validated previously, not rerun in this step. Cumulative validated automated tests: 141. No live managed matrix, actual AWS resource access, Terraform deployment or new local experiment execution is evidenced by this output. The synthetic evidence tests are not empirical AWS measurements. Step 6.3.4 must complete lifecycle and recovery integration before authorized live smoke validation.

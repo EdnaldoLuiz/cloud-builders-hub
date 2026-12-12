@@ -108,7 +108,7 @@ Prepare and test everything offline before launching; stop unused compute, prefe
 | --- | --- | --- |
 | 6.3.1 | Approved architecture and lifecycle contract (this document) | Scope recorded, no provisioning |
 | 6.3.2 | [Configurable table names, explicit managed profile safeguards, S3 images](../docs/aws-application.md) | Implemented; 95 Java and seven Python tests passed locally; live AWS validation pending |
-| 6.3.3 | Managed runner, dedicated preparation and separate evidence/audit path | 6.3.3a managed identity guard and single-run support passed 105 Java tests, seven Python tests and eight local smoke runs and read-only batch audit; 6.3.3b managed fixture preparation passed 17 offline Python tests and seven existing auditor tests; 6.3.3c managed matrix and auditor implemented; offline validation pending |
+| 6.3.3 | Managed runner, dedicated preparation and separate evidence/audit path | 6.3.3a managed identity guard and single-run support passed 105 Java tests, seven Python tests and eight local smoke runs and read-only batch audit; 6.3.3b managed fixture preparation passed 17 offline Python tests and seven existing auditor tests; 6.3.3c managed matrix and auditor passed 12 new offline tests and all 36 Python tests; live AWS validation pending |
 | 6.3.4 | Terraform and lifecycle manager/bootstrap | Terraform format/validate and script checks, mocked lifecycle failure/safety tests, documented exact IAM requirements and cleanup |
 | 6.3.5 | Approved live smoke validation | Confirm identity/cost/plan, provision with explicit authorization, inspect SSM/runtime/health and managed data, verify cleanup |
 | 6.4 | Managed matrix and EC2 demonstrations | Preserve actual observations, audit and report deviations |
