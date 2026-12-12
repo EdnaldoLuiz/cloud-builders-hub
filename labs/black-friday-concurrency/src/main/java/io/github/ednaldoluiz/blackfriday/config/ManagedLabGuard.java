@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.springframework.core.env.Environment;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
-import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.InstanceProfileCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -32,8 +32,8 @@ public final class ManagedLabGuard {
     public static AwsCredentialsProvider credentials(Environment env) {
         String profile = env.getProperty("lab.aws.app-profile", "");
         // For local managed runs require an explicit profile. The empty form is
-        // reserved for EC2, whose default chain obtains instance-role credentials.
-        return profile.isBlank() ? DefaultCredentialsProvider.builder().build()
+        // reserved for EC2, which must obtain instance-role credentials from IMDS.
+        return profile.isBlank() ? InstanceProfileCredentialsProvider.create()
                 : ProfileCredentialsProvider.create(profile);
     }
 
