@@ -100,7 +100,7 @@ def private_path(path, directory=False):
 
 
 @contextlib.contextmanager
-def lifecycle_lock(config, allow_missing=False):
+def lifecycle_lock(config, allow_missing=False, shared=False):
     directory = config.directory
     # Do not create an empty state directory or silently select another lab.
     for path in (directory.parents[2], directory.parents[1], directory.parent, directory):
@@ -112,7 +112,7 @@ def lifecycle_lock(config, allow_missing=False):
     try:
         private_path(directory / "lifecycle.lock")
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise Refusal("Another lifecycle operation is active") from exc
         yield state

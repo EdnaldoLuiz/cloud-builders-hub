@@ -319,38 +319,23 @@ def plan(config, args):
         print("No apply performed. Review locally; do not publish the saved plan.")
 
 
-def status(config):
+def status(config, probe=False):
+    import aws_lab_operations as operations
     directory = config.directory
     if not os.path.lexists(directory):
+        require(not probe, "No private state directory to probe")
         print("LAB_STATUS no_private_state_directory (cloud absence not verified)")
         return
-    with prep.lifecycle_lock(config, allow_missing=True) as state:
+    with prep.lifecycle_lock(config, allow_missing=True, shared=not probe) as state:
         markers = [name for name in ("matrix-in-progress", "lifecycle-in-progress")
                    if os.path.lexists(directory / name)]
-        if not state.exists():
-            print("LAB_STATUS missing_state; no cloud absence claim")
-            if markers:
-                print("RECOVERY_REQUIRED " + ",".join(markers))
-            return
-        aws = prep.Aws(config)
-        check_identity(aws, config)
-        data, ids = state_inventory(config, state)
-        prep.verify_identity(aws, config)
-        response = aws("ec2", "describe-instances", InstanceIds=ids)
-        require(all(r.get("OwnerId") == config.account for r in response["Reservations"]),
-                "Unexpected EC2 owner")
-        instances = [i for r in response["Reservations"] for i in r["Instances"]]
-        require(sorted(i["InstanceId"] for i in instances) == sorted(ids), "Instance inventory mismatch")
-        names = set()
-        for instance in instances:
-            name = next((tag["Value"] for tag in instance.get("Tags", []) if tag["Key"] == "Name"), "")
-            prep.verify_tags(instance.get("Tags"), config.tags(name))
-            names.add(name)
-        require(names == {config.name + "-app-01", config.name + "-app-02"}, "Instance name mismatch")
-        states = sorted(i["State"]["Name"] for i in instances)
-        print("LAB_STATUS instances=" + ",".join(states) + " tables=verified; application health not checked")
         if markers:
             print("RECOVERY_REQUIRED " + ",".join(markers))
+        if not state.exists():
+            require(not probe, "No state to probe")
+            print("LAB_STATUS missing_state; no cloud absence claim")
+            return
+        operations.status_locked(config, state, markers, probe)
 
 
 def main():
@@ -362,7 +347,15 @@ def main():
     planning.add_argument("--new-lab", action="store_true")
     planning.add_argument("--ami")
     planning.add_argument("--az")
-    subs.add_parser("status", help="Read-only state and basic instance/table status")
+    status_parser = subs.add_parser("status", help="Verified resources and optional HTTP readiness probe")
+    status_parser.add_argument("--probe", action="store_true", help="Explicit SSM read-only HTTP/artefact check")
+    for name in ("start", "stop"):
+        operation = subs.add_parser(name)
+        operation.add_argument("--confirm", required=True)
+        operation.add_argument("--writers-stopped", action="store_true")
+    connection = subs.add_parser("connect")
+    connection.add_argument("--confirm", required=True)
+    connection.add_argument("--instance", required=True, choices=("app-01", "app-02"))
     deployment = subs.add_parser("deploy", help="Reviewed deployment (disabled until cleanup is implemented)")
     deployment.add_argument("--confirm", required=True)
     deployment.add_argument("--plan-id", required=True)
@@ -373,11 +366,17 @@ def main():
         if args.command == "plan":
             plan(config, args)
         elif args.command == "status":
-            status(config)
+            status(config, args.probe)
+        elif args.command in ("start", "stop", "connect"):
+            import aws_lab_operations as operations
+            if args.command == "connect":
+                operations.connect(config, args)
+            else:
+                operations.change_state(config, args, args.command)
         else:
             raise prep.Refusal("Deploy is disabled until lifecycle teardown and recovery are implemented")
     except KeyboardInterrupt:
-        print("Interrupted; no apply performed", file=sys.stderr)
+        print("Interrupted; check recovery markers and actual resource state", file=sys.stderr)
         return 130
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"LAB_MANAGER_REFUSED: {exc if isinstance(exc, prep.Refusal) else type(exc).__name__}",
