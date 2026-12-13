@@ -175,8 +175,9 @@ def build(config, commit, directory):
     builds = directory / "builds"
     lab.ensure_directory(builds)
     build_dir = Path(tempfile.mkdtemp(prefix="deploy-", dir=builds))
+    # git archive pathspecs are relative to the working directory.
     archive = subprocess.check_output(["git", "archive", commit, "--", "labs/black-friday-concurrency"],
-                                      cwd=lab.ROOT, timeout=60)
+                                      cwd=lab.ROOT.parents[1], timeout=60)
     subprocess.run(["tar", "-xf", "-", "-C", str(build_dir)], input=archive, check=True, timeout=60)
     source = build_dir / "labs" / "black-friday-concurrency"
     env = prep.clean_environment()
