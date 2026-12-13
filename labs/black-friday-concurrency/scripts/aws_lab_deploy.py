@@ -216,6 +216,31 @@ def bootstrap_command(config, bucket, key, checksum):
     return "bash -c " + shlex.quote(script) + " -- " + " ".join(shlex.quote(v) for v in values)
 
 
+def complete_bootstrap(config, aws, state, values, commit, jar, image_dir):
+    directory = config.directory
+    data, ids = lab.state_inventory(config, state)
+    prep.verify_identity(aws, config)
+    instances(aws, config, ids, "running")
+    bucket = managed_bucket(config, data, values)
+    bucket_verify(config, bucket)
+    wait_online(config, ids)
+    checksum = lab.sha(jar)
+    key = f"artifacts/{commit}/{checksum}.jar"
+    require(upload(config, bucket, key, jar, "application/java-archive") == checksum,
+            "Artifact checksum changed")
+    for name in IMAGES:
+        upload(config, bucket, "images/" + name, image_dir / name, "image/webp")
+    # New instances have no application installed; seed missing only.
+    prep.seed(aws, config)
+    results = send_shell(config, ids, bootstrap_command(config, bucket, key, checksum))
+    require(set(results) == set(ids) and all(f"DROP_READY sha256={checksum}" in out.splitlines()
+            for out in results.values()), "Missing remote readiness/checksum marker")
+    lab.write_json(directory / "deployment.json", {
+        "commit": commit, "artifact_key": key, "sha256": checksum,
+        "instance_ids": ids, "bucket": bucket, "strategy": "transactional",
+        "completed_at_utc": datetime.now(timezone.utc).isoformat()})
+
+
 def deploy(config, args):
     lab.confirm(config, args.confirm)
     directory = config.directory
@@ -242,30 +267,62 @@ def deploy(config, args):
         lab.backup_state(state, directory)
         try:
             lab.tf("apply", "-input=false", "-lock-timeout=30s", "-no-color", file, timeout=900)
-            data, ids = lab.state_inventory(config, state)
-            prep.verify_identity(aws, config)
-            instances(aws, config, ids, "running")
-            bucket = managed_bucket(config, data, values)
-            bucket_verify(config, bucket)
-            wait_online(config, ids)
-            checksum = lab.sha(jar)
-            key = f"artifacts/{commit}/{checksum}.jar"
-            require(upload(config, bucket, key, jar, "application/java-archive") == checksum,
-                    "Artifact checksum changed")
-            for name in IMAGES:
-                upload(config, bucket, "images/" + name, image_dir / name, "image/webp")
-            # New instances have no application installed; seed missing only.
-            prep.seed(aws, config)
-            results = send_shell(config, ids, bootstrap_command(config, bucket, key, checksum))
-            require(set(results) == set(ids) and all(f"DROP_READY sha256={checksum}" in out.splitlines()
-                    for out in results.values()), "Missing remote readiness/checksum marker")
-            lab.write_json(directory / "deployment.json", {
-                "commit": commit, "artifact_key": key, "sha256": checksum,
-                "instance_ids": ids, "bucket": bucket, "strategy": "transactional",
-                "completed_at_utc": datetime.now(timezone.utc).isoformat()})
+            complete_bootstrap(config, aws, state, values, commit, jar, image_dir)
         finally:
             # No rollback or marker removal on failure. Even an interrupted apply
             # may have created billable resources.
+            lab.backup_state(state, directory)
+        marker.unlink()
+        print("LAB_DEPLOYED two application hosts verified; resources remain billable")
+
+
+def recover_bootstrap(config, args):
+    """One-time recovery after a failed first apply was reconciled externally."""
+    import aws_lab_cleanup as cleanup
+
+    lab.confirm(config, args.confirm)
+    directory = config.directory
+    with prep.lifecycle_lock(config) as state:
+        require(re.fullmatch(r"[0-9a-f]{64}", args.approve_state_sha256 or "")
+                and lab.sha(state) == args.approve_state_sha256, "Reviewed state hash mismatch")
+        marker = directory / "lifecycle-in-progress"
+        original = lab.load_json(marker)
+        applied = lab.load_json(directory / "applied-once")
+        require(original.get("operation") == "deploy" and
+                original.get("plan_id") == applied.get("plan_id"), "Not a recoverable first apply")
+        require(not any(os.path.lexists(directory / name) for name in
+                        ("matrix-in-progress", "deployment.json", "last-ssm-command.json")),
+                "Previous bootstrap or matrix activity; reconcile before continuing")
+        fingerprint = lab.configuration_fingerprint()
+        values = cleanup.private_inputs(config)
+        aws = prep.Aws(config)
+        lab.check_identity(aws, config)
+        data, ids = lab.state_inventory(config, state)
+        records = cleanup.identity_from_state(config, cleanup.state_resources(data), values)
+        require(not cleanup.verify_live(config, aws, records, require_stopped=False),
+                "Bucket must be empty before first bootstrap recovery")
+        prep.verify_identity(aws, config)
+        instances(aws, config, ids, "running")
+        bucket_verify(config, managed_bucket(config, data, values))
+        for kind in ("products", "orders"):
+            page = aws("dynamodb", "scan", TableName=config.table(kind),
+                       ConsistentRead=True, Select="COUNT", Limit=1)
+            require(page["Count"] == 0 and not page.get("LastEvaluatedKey"),
+                    "Unexpected existing application data; reconcile")
+        prep.verify_local_ports()
+        wait_online(config, ids)
+        commit = fingerprint["commit"]
+        jar, image_dir = build(config, commit, directory)
+        require(lab.configuration_fingerprint() == fingerprint and
+                lab.sha(state) == args.approve_state_sha256, "Checkout or state changed")
+        lab.backup_state(state, directory)
+        # Preserve original marker inside replacement. No automatic retry after
+        # any bootstrap side effect, even if SSM was never reached.
+        lab.write_json(marker, {"operation": "bootstrap-recovery", "previous": original,
+                               "commit": commit, "state_sha256": args.approve_state_sha256})
+        try:
+            complete_bootstrap(config, aws, state, values, commit, jar, image_dir)
+        finally:
             lab.backup_state(state, directory)
         marker.unlink()
         print("LAB_DEPLOYED two application hosts verified; resources remain billable")
