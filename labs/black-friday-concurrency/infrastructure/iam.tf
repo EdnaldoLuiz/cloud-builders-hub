@@ -1,6 +1,7 @@
 # The runtime is not an infrastructure operator.
 resource "aws_iam_role" "app" {
-  name = "${var.lab_name}-ec2"
+  name                 = "${var.lab_name}-ec2"
+  permissions_boundary = "arn:aws:iam::${var.expected_account_id}:policy/${var.lab_name}-ec2-boundary"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

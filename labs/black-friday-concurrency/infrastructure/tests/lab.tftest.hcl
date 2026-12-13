@@ -16,6 +16,11 @@ run "approved_scope" {
   command = plan
 
   assert {
+    condition     = aws_iam_role.app.permissions_boundary == "arn:aws:iam::123456789012:policy/drop-lab-ec2-boundary"
+    error_message = "EC2 runtime must use the separately managed boundary."
+  }
+
+  assert {
     condition     = length(aws_instance.app) == 2
     error_message = "Exactly two application hosts are required."
   }

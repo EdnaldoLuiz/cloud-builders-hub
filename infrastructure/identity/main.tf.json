@@ -1,0 +1,738 @@
+{
+  "terraform": {
+    "required_version": ">= 1.9, < 2.0",
+    "required_providers": {
+      "aws": {
+        "source": "hashicorp/aws",
+        "version": "6.74.0"
+      }
+    },
+    "backend": {
+      "local": {}
+    }
+  },
+  "provider": {
+    "aws": {
+      "region": "us-east-1",
+      "profile": "sbgl-bootstrap-tf",
+      "allowed_account_ids": [
+        "${var.expected_account_id}"
+      ]
+    }
+  },
+  "variable": {
+    "expected_account_id": {
+      "type": "string",
+      "validation": {
+        "condition": "${can(regex(\"^[0-9]{12}$\", var.expected_account_id))}",
+        "error_message": "Provide exactly twelve account digits."
+      }
+    },
+    "bootstrap_principal_arn": {
+      "type": "string",
+      "validation": {
+        "condition": "${can(regex(\"^arn:aws:iam::[0-9]{12}:user/[A-Za-z0-9_+=,.@/-]+$\", var.bootstrap_principal_arn)) && startswith(var.bootstrap_principal_arn, \"arn:aws:iam::${var.expected_account_id}:user/\")}",
+        "error_message": "Use the explicitly reviewed IAM user in the expected account."
+      }
+    }
+  },
+  "locals": {
+    "trust": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "AWS": "${var.bootstrap_principal_arn}"
+          },
+          "Action": "sts:AssumeRole"
+        }
+      ]
+    },
+    "operator_policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "dynamodb:ListTables",
+          "Resource": "*",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "us-east-1"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "iam:ListRoles",
+            "iam:ListInstanceProfiles",
+            "iam:ListPolicies"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Effect": "Allow",
+          "Action": "s3:ListAllMyBuckets",
+          "Resource": "*"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ssm:DescribeInstanceInformation",
+            "ssm:DescribeSessions",
+            "ssm:ListCommandInvocations",
+            "ssm:GetCommandInvocation"
+          ],
+          "Resource": "*",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "us-east-1"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "cloudwatch:GetMetricData",
+            "cloudwatch:GetMetricStatistics",
+            "cloudwatch:ListMetrics"
+          ],
+          "Resource": "*",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "us-east-1"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "sts:GetCallerIdentity",
+          "Resource": "*"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "dynamodb:CreateTable",
+            "dynamodb:DeleteTable",
+            "dynamodb:DescribeTable",
+            "dynamodb:DescribeContinuousBackups",
+            "dynamodb:UpdateContinuousBackups",
+            "dynamodb:DescribeTimeToLive",
+            "dynamodb:UpdateTable",
+            "dynamodb:ListTagsOfResource",
+            "dynamodb:TagResource",
+            "dynamodb:UntagResource",
+            "dynamodb:GetItem",
+            "dynamodb:Scan",
+            "dynamodb:PutItem",
+            "dynamodb:UpdateItem",
+            "dynamodb:DeleteItem"
+          ],
+          "Resource": [
+            "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-products",
+            "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-orders"
+          ]
+        },
+        {
+          "Effect": "Allow",
+          "Action": "s3:CreateBucket",
+          "Resource": "arn:aws:s3:::drop-lab-assets-????????????????",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "us-east-1"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "s3:DeleteBucket",
+            "s3:GetBucketLocation",
+            "s3:GetBucketTagging",
+            "s3:PutBucketTagging",
+            "s3:GetBucketPublicAccessBlock",
+            "s3:PutBucketPublicAccessBlock",
+            "s3:GetBucketOwnershipControls",
+            "s3:PutBucketOwnershipControls",
+            "s3:GetEncryptionConfiguration",
+            "s3:PutEncryptionConfiguration",
+            "s3:GetBucketVersioning",
+            "s3:GetBucketPolicy",
+            "s3:PutBucketPolicy",
+            "s3:DeleteBucketPolicy",
+            "s3:GetBucketPolicyStatus",
+            "s3:GetBucketAcl",
+            "s3:GetBucketCORS",
+            "s3:GetLifecycleConfiguration",
+            "s3:GetBucketLogging",
+            "s3:GetBucketNotification",
+            "s3:GetBucketObjectLockConfiguration",
+            "s3:GetReplicationConfiguration",
+            "s3:GetBucketWebsite",
+            "s3:GetBucketRequestPayment",
+            "s3:ListBucket",
+            "s3:ListBucketMultipartUploads"
+          ],
+          "Resource": "arn:aws:s3:::drop-lab-assets-????????????????",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "${var.expected_account_id}"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:DeleteObject"
+          ],
+          "Resource": [
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/*",
+            "arn:aws:s3:::drop-lab-assets-????????????????/artifacts/*"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "${var.expected_account_id}"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "iam:CreateRole",
+          "Resource": "arn:aws:iam::${var.expected_account_id}:role/drop-lab-ec2",
+          "Condition": {
+            "StringEquals": {
+              "iam:PermissionsBoundary": "arn:aws:iam::${var.expected_account_id}:policy/drop-lab-ec2-boundary"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "iam:GetRole",
+            "iam:DeleteRole",
+            "iam:TagRole",
+            "iam:UntagRole",
+            "iam:ListRoleTags",
+            "iam:PutRolePolicy",
+            "iam:GetRolePolicy",
+            "iam:DeleteRolePolicy",
+            "iam:ListRolePolicies",
+            "iam:ListAttachedRolePolicies",
+            "iam:ListInstanceProfilesForRole"
+          ],
+          "Resource": "arn:aws:iam::${var.expected_account_id}:role/drop-lab-ec2"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "iam:AttachRolePolicy",
+            "iam:DetachRolePolicy"
+          ],
+          "Resource": "arn:aws:iam::${var.expected_account_id}:role/drop-lab-ec2",
+          "Condition": {
+            "ArnEquals": {
+              "iam:PolicyARN": "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "iam:PassRole",
+          "Resource": "arn:aws:iam::${var.expected_account_id}:role/drop-lab-ec2",
+          "Condition": {
+            "StringEquals": {
+              "iam:PassedToService": "ec2.amazonaws.com"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "iam:CreateInstanceProfile",
+            "iam:GetInstanceProfile",
+            "iam:DeleteInstanceProfile",
+            "iam:AddRoleToInstanceProfile",
+            "iam:RemoveRoleFromInstanceProfile",
+            "iam:TagInstanceProfile",
+            "iam:UntagInstanceProfile",
+            "iam:ListInstanceProfileTags"
+          ],
+          "Resource": "arn:aws:iam::${var.expected_account_id}:instance-profile/drop-lab-ec2"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "iam:CreatePolicy",
+            "iam:GetPolicy",
+            "iam:GetPolicyVersion",
+            "iam:ListPolicyVersions",
+            "iam:DeletePolicy",
+            "iam:CreatePolicyVersion",
+            "iam:DeletePolicyVersion",
+            "iam:SetDefaultPolicyVersion",
+            "iam:TagPolicy",
+            "iam:UntagPolicy",
+            "iam:ListPolicyTags",
+            "iam:ListEntitiesForPolicy"
+          ],
+          "Resource": "arn:aws:iam::${var.expected_account_id}:policy/drop-lab-local-app"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "iam:GetPolicy",
+            "iam:GetPolicyVersion",
+            "iam:ListPolicyVersions"
+          ],
+          "Resource": "arn:aws:iam::${var.expected_account_id}:policy/drop-lab-ec2-boundary"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ssm:SendCommand",
+            "ssm:StartSession"
+          ],
+          "Resource": "arn:aws:ec2:us-east-1:${var.expected_account_id}:instance/*",
+          "Condition": {
+            "StringEquals": {
+              "ssm:resourceTag/Project": "black-friday-experiment",
+              "ssm:resourceTag/Environment": "lab"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ssm:SendCommand",
+          "Resource": "arn:aws:ssm:us-east-1::document/AWS-RunShellScript"
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ssm:StartSession",
+          "Resource": "arn:aws:ssm:us-east-1::document/AWS-StartPortForwardingSession"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ssm:TerminateSession",
+            "ssm:ResumeSession"
+          ],
+          "Resource": "arn:aws:ssm:us-east-1:${var.expected_account_id}:session/*",
+          "Condition": {
+            "StringEquals": {
+              "ssm:resourceTag/aws:ssmmessages:session-id": "$${aws:userid}"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ssmmessages:OpenDataChannel",
+          "Resource": "arn:aws:ssm:us-east-1:${var.expected_account_id}:session/drop-lab-operator-*"
+        }
+      ]
+    },
+    "operator_ec2": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "ec2:Describe*",
+          "Resource": "*",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "us-east-1"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ec2:CreateVpc",
+            "ec2:CreateInternetGateway"
+          ],
+          "Resource": [
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:vpc/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:internet-gateway/*"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestTag/Project": "black-friday-experiment",
+              "aws:RequestTag/Environment": "lab",
+              "aws:RequestTag/ManagedBy": "terraform"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ec2:CreateSubnet",
+            "ec2:CreateRouteTable",
+            "ec2:CreateSecurityGroup"
+          ],
+          "Resource": "arn:aws:ec2:us-east-1:${var.expected_account_id}:vpc/*",
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/Project": "black-friday-experiment",
+              "aws:ResourceTag/Environment": "lab",
+              "aws:ResourceTag/ManagedBy": "terraform"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ec2:CreateSubnet",
+            "ec2:CreateRouteTable",
+            "ec2:CreateSecurityGroup"
+          ],
+          "Resource": [
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:subnet/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:route-table/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:security-group/*"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestTag/Project": "black-friday-experiment",
+              "aws:RequestTag/Environment": "lab",
+              "aws:RequestTag/ManagedBy": "terraform"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ec2:ModifyVpcAttribute",
+            "ec2:DeleteVpc",
+            "ec2:ModifySubnetAttribute",
+            "ec2:DeleteSubnet",
+            "ec2:AttachInternetGateway",
+            "ec2:DetachInternetGateway",
+            "ec2:DeleteInternetGateway",
+            "ec2:CreateRoute",
+            "ec2:DeleteRoute",
+            "ec2:AssociateRouteTable",
+            "ec2:DisassociateRouteTable",
+            "ec2:DeleteRouteTable",
+            "ec2:AuthorizeSecurityGroupEgress",
+            "ec2:RevokeSecurityGroupEgress",
+            "ec2:ModifySecurityGroupRules",
+            "ec2:DeleteSecurityGroup"
+          ],
+          "Resource": [
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:vpc/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:subnet/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:internet-gateway/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:route-table/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:security-group/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:security-group-rule/*"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/Project": "black-friday-experiment",
+              "aws:ResourceTag/Environment": "lab",
+              "aws:ResourceTag/ManagedBy": "terraform"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ec2:RunInstances",
+          "Resource": [
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:subnet/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:security-group/*"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/Project": "black-friday-experiment",
+              "aws:ResourceTag/Environment": "lab",
+              "aws:ResourceTag/ManagedBy": "terraform"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ec2:RunInstances",
+          "Resource": "arn:aws:ec2:us-east-1::image/*",
+          "Condition": {
+            "StringEquals": {
+              "ec2:Owner": "amazon"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ec2:RunInstances",
+          "Resource": [
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:network-interface/*",
+            "arn:aws:ec2:us-east-1:${var.expected_account_id}:volume/*"
+          ]
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ec2:RunInstances",
+          "Resource": "arn:aws:ec2:us-east-1:${var.expected_account_id}:instance/*",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestTag/Project": "black-friday-experiment",
+              "aws:RequestTag/Environment": "lab",
+              "aws:RequestTag/ManagedBy": "terraform",
+              "ec2:InstanceType": "t4g.small",
+              "ec2:MetadataHttpTokens": "required"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ec2:TerminateInstances",
+            "ec2:StartInstances",
+            "ec2:StopInstances",
+            "ec2:ModifyInstanceAttribute",
+            "ec2:ModifyInstanceCreditSpecification",
+            "ec2:ModifyInstanceMetadataOptions"
+          ],
+          "Resource": "arn:aws:ec2:us-east-1:${var.expected_account_id}:instance/*",
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/Project": "black-friday-experiment",
+              "aws:ResourceTag/Environment": "lab",
+              "aws:ResourceTag/ManagedBy": "terraform"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ec2:CreateTags",
+          "Resource": "arn:aws:ec2:us-east-1:${var.expected_account_id}:*/*",
+          "Condition": {
+            "StringEquals": {
+              "ec2:CreateAction": [
+                "CreateVpc",
+                "CreateSubnet",
+                "CreateInternetGateway",
+                "CreateRouteTable",
+                "CreateSecurityGroup",
+                "AuthorizeSecurityGroupEgress",
+                "RunInstances"
+              ]
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ec2:CreateTags",
+          "Resource": "arn:aws:ec2:us-east-1:${var.expected_account_id}:*/*",
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/Project": "black-friday-experiment",
+              "aws:ResourceTag/Environment": "lab",
+              "aws:ResourceTag/ManagedBy": "terraform"
+            }
+          }
+        }
+      ]
+    },
+    "ec2_boundary": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "dynamodb:DescribeTable",
+            "dynamodb:ListTagsOfResource",
+            "dynamodb:GetItem",
+            "dynamodb:Scan"
+          ],
+          "Resource": [
+            "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-products",
+            "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-orders"
+          ]
+        },
+        {
+          "Effect": "Allow",
+          "Action": "dynamodb:UpdateItem",
+          "Resource": "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-products"
+        },
+        {
+          "Effect": "Allow",
+          "Action": "dynamodb:PutItem",
+          "Resource": "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-orders"
+        },
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": [
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/headphones.webp",
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/smartwatch.webp",
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/keyboard.webp",
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/mouse.webp"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "${var.expected_account_id}"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::drop-lab-assets-????????????????/artifacts/*",
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "${var.expected_account_id}"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ssm:DescribeAssociation",
+            "ssm:GetDeployablePatchSnapshotForInstance",
+            "ssm:GetDocument",
+            "ssm:DescribeDocument",
+            "ssm:GetManifest",
+            "ssm:ListAssociations",
+            "ssm:ListInstanceAssociations",
+            "ssm:PutInventory",
+            "ssm:PutComplianceItems",
+            "ssm:PutConfigurePackageResult",
+            "ssm:UpdateAssociationStatus",
+            "ssm:UpdateInstanceAssociationStatus",
+            "ssm:UpdateInstanceInformation"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ssmmessages:CreateControlChannel",
+            "ssmmessages:CreateDataChannel",
+            "ssmmessages:OpenControlChannel",
+            "ssmmessages:OpenDataChannel"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Effect": "Allow",
+          "Action": [
+            "ec2messages:AcknowledgeMessage",
+            "ec2messages:DeleteMessage",
+            "ec2messages:FailMessage",
+            "ec2messages:GetEndpoint",
+            "ec2messages:GetMessages",
+            "ec2messages:SendReply"
+          ],
+          "Resource": "*"
+        }
+      ]
+    },
+    "app_boundary": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "dynamodb:DescribeTable",
+            "dynamodb:ListTagsOfResource",
+            "dynamodb:GetItem",
+            "dynamodb:Scan"
+          ],
+          "Resource": [
+            "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-products",
+            "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-orders"
+          ]
+        },
+        {
+          "Effect": "Allow",
+          "Action": "dynamodb:UpdateItem",
+          "Resource": "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-products"
+        },
+        {
+          "Effect": "Allow",
+          "Action": "dynamodb:PutItem",
+          "Resource": "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/drop-lab-orders"
+        },
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": [
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/headphones.webp",
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/smartwatch.webp",
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/keyboard.webp",
+            "arn:aws:s3:::drop-lab-assets-????????????????/images/mouse.webp"
+          ],
+          "Condition": {
+            "StringEquals": {
+              "s3:ResourceAccount": "${var.expected_account_id}"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "resource": {
+    "aws_iam_policy": {
+      "ec2_boundary": {
+        "name": "drop-lab-ec2-boundary",
+        "policy": "${jsonencode(local.ec2_boundary)}"
+      },
+      "app_boundary": {
+        "name": "drop-lab-app-boundary",
+        "policy": "${jsonencode(local.app_boundary)}"
+      },
+      "operator_ec2": {
+        "name": "drop-lab-operator-ec2",
+        "policy": "${jsonencode(local.operator_ec2)}"
+      }
+    },
+    "aws_iam_role": {
+      "operator": {
+        "name": "drop-lab-operator",
+        "assume_role_policy": "${jsonencode(local.trust)}",
+        "max_session_duration": 3600,
+        "tags": {
+          "Project": "black-friday-experiment",
+          "Purpose": "educational",
+          "ManagedBy": "terraform"
+        }
+      },
+      "app": {
+        "name": "drop-lab-app",
+        "assume_role_policy": "${jsonencode(local.trust)}",
+        "max_session_duration": 3600,
+        "tags": {
+          "Project": "black-friday-experiment",
+          "Purpose": "educational",
+          "ManagedBy": "terraform"
+        },
+        "permissions_boundary": "${aws_iam_policy.app_boundary.arn}"
+      }
+    },
+    "aws_iam_role_policy": {
+      "operator": {
+        "name": "drop-lab-operator",
+        "role": "${aws_iam_role.operator.name}",
+        "policy": "${jsonencode(local.operator_policy)}"
+      }
+    },
+    "aws_iam_role_policy_attachment": {
+      "operator_ec2": {
+        "role": "${aws_iam_role.operator.name}",
+        "policy_arn": "${aws_iam_policy.operator_ec2.arn}"
+      }
+    }
+  },
+  "output": {
+    "operator_role_arn": {
+      "value": "${aws_iam_role.operator.arn}"
+    },
+    "app_role_arn": {
+      "value": "${aws_iam_role.app.arn}"
+    },
+    "ec2_boundary_arn": {
+      "value": "${aws_iam_policy.ec2_boundary.arn}"
+    }
+  }
+}
