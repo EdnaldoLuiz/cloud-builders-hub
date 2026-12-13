@@ -1,6 +1,6 @@
 # Reviewed teardown and recovery (6.3.4b4)
 
-Status: implementation present, offline validation pending. CLI deploy and cleanup remain deliberately disabled pending the operator permission review and explicit live validation approval. Do not run the internal functions manually. No AWS resources have been provisioned.
+Status: implementation present and offline validation passed on 2026-12-12. CLI deploy and cleanup remain deliberately disabled pending the operator permission review and explicit live validation approval. Do not run the internal functions manually. No AWS resources have been provisioned.
 
 Two phases: destroy-plan and destroy. Both require exact account:region:lab, --writers-stopped, --evidence-backed-up and --accept-data-loss. The evidence acknowledgment means the maintainer has copied and verified the experiment evidence outside target and separately reviewed any confidential raw logs. The script does not assert that a backup exists simply because the flag was supplied. Before either command: close both tunnels, stop all writers, stop EC2s, detach the lab local-app managed policy from the external app identity, revoke/expire its temporary sessions, and ensure no external operator is making changes.
 
@@ -34,3 +34,7 @@ python3 -B scripts/test_verify_evidence.py
 ```
 
 Expected 17 new Python tests and 83 previous Python tests. All cloud/Terraform dependencies mocked. Live IAM, destroy JSON format, partial-state and cleanup behavior remain unvalidated. The operator permission inventory is intentionally not an applied policy. Do not enable the CLI until permissions, safety review and explicit live authorization are complete.
+
+## Recorded offline validation
+
+Maintainer-supplied terminal output on 2026-12-12 confirms checkout of `feat/black-friday-lab-manager-cleanup` (already up to date; reviewed PR head `c6af28e08c164bda70ea4220ae01a3c26b5c40e4`, not independently printed by the terminal). Both Bash syntax checks succeeded, followed by all 17 cleanup tests in 0.033 s, 16 operational tests in 0.108 s, 14 deployment tests in 0.059 s, 17 Lab Manager tests in 0.078 s, 12 managed matrix tests in 0.028 s, 17 managed preparation tests in 0.004 s and seven local auditor tests in 0.030 s. Total: 100 passing Python tests. The previous 105 Java and three Terraform mock tests were not rerun; those components were unchanged. Cumulative validated automated tests: 208. These tests use simulated dependencies for AWS and Terraform operations; no live provisioning, deletion, recovery or IAM validation is evidenced. The operator permission inventory remains a candidate, not an applied or verified policy. Deploy and cleanup CLI remain disabled pending integration/safety review, operator permissions and explicit live authorization.
