@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lab Manager: private state and reviewed, non-applying Terraform plans."""
+"""Lab Manager: explicitly authorized, reviewed lifecycle operations."""
 import argparse
 import contextlib
 import hashlib
@@ -342,6 +342,7 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="command", required=True)
+    subs.add_parser("doctor", help="Local tool versions only; no AWS credentials or API calls")
     planning = subs.add_parser("plan", help="Save and review a plan; never apply")
     planning.add_argument("--confirm", required=True)
     planning.add_argument("--new-lab", action="store_true")
@@ -356,7 +357,7 @@ def main():
     connection = subs.add_parser("connect")
     connection.add_argument("--confirm", required=True)
     connection.add_argument("--instance", required=True, choices=("app-01", "app-02"))
-    deployment = subs.add_parser("deploy", help="Reviewed deployment (disabled until cleanup is implemented)")
+    deployment = subs.add_parser("deploy", help="Reviewed first deployment (explicit live authorization required)")
     deployment.add_argument("--confirm", required=True)
     deployment.add_argument("--plan-id", required=True)
     deployment.add_argument("--approve-sha256", required=True)
@@ -364,7 +365,11 @@ def main():
     cleanup.add_commands(subs)
     args = parser.parse_args()
     try:
+        if args.command == "doctor":
+            import aws_lab_preflight as preflight
+            return preflight.doctor()
         config = prep.Config.from_env(os.environ)
+        prep.require_live_confirmation(config, os.environ)
         if args.command == "plan":
             plan(config, args)
         elif args.command == "status":
@@ -375,11 +380,15 @@ def main():
                 operations.connect(config, args)
             else:
                 operations.change_state(config, args, args.command)
-        elif args.command in ("destroy-plan", "destroy", "recover"):
-            # Offline implementation only until explicit live validation gate.
-            raise prep.Refusal("Cleanup CLI is disabled until operator permissions and live validation are approved")
-        else:
-            raise prep.Refusal("Deploy is disabled until lifecycle teardown and recovery are implemented")
+        elif args.command == "destroy-plan":
+            cleanup.destroy_plan(config, args)
+        elif args.command == "destroy":
+            cleanup.destroy(config, args)
+        elif args.command == "recover":
+            cleanup.recover(config, args)
+        elif args.command == "deploy":
+            import aws_lab_deploy as deployment
+            deployment.deploy(config, args)
     except KeyboardInterrupt:
         print("Interrupted; check recovery markers and actual resource state", file=sys.stderr)
         return 130

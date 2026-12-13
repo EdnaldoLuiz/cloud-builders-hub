@@ -51,7 +51,7 @@ class CleanupTests(unittest.TestCase):
         self.records = clean.identity_from_state(CONFIG, self.resources, VALUES)
         self.args = argparse.Namespace(confirm=CONFIG.confirmation, writers_stopped=True,
             evidence_backed_up=True, accept_data_loss=True, recovery=False, stop=False, ack_matrix=False,
-            plan_id=PLAN_ID, approve_sha256="a"*64)
+            plan_id=PLAN_ID, approve_sha256="a"*64, approve_manifest_sha256="b"*64)
 
     def test_partial_state_exact_identity(self):
         self.assertEqual(self.resources, clean.state_resources(state_data(self.resources)))
@@ -163,6 +163,7 @@ class CleanupTests(unittest.TestCase):
                     "plan_sha256": lab.sha(file), "records": self.records, "keys": [], "markers": {}, "count": 2}
         lab.write_json(target/"manifest.json", manifest)
         self.args.approve_sha256 = lab.sha(file)
+        self.args.approve_manifest_sha256 = lab.sha(target/"manifest.json")
         with patch.object(lab, "configuration_fingerprint", return_value=fingerprint), \
                 patch.object(lab, "tf_json", side_effect=lambda *a: state_data(self.resources)
                              if a[-1] == self.state else destroy_data(self.resources)):

@@ -256,7 +256,7 @@ def deploy(config, args):
             # New instances have no application installed; seed missing only.
             prep.seed(aws, config)
             results = send_shell(config, ids, bootstrap_command(config, bucket, key, checksum))
-            require(set(results) == set(ids) and all(f"DROP_READY sha256={checksum}" in out
+            require(set(results) == set(ids) and all(f"DROP_READY sha256={checksum}" in out.splitlines()
                     for out in results.values()), "Missing remote readiness/checksum marker")
             lab.write_json(directory / "deployment.json", {
                 "commit": commit, "artifact_key": key, "sha256": checksum,

@@ -197,8 +197,13 @@ def main():
     parser.add_argument("--writers-stopped", action="store_true")
     args = parser.parse_args()
     try:
-        return run_matrix(prep.Config.from_env(os.environ), os.environ.get("AWS_LAB_APP_PROFILE"),
-                          args.repetitions, args.confirm, args.writers_stopped)
+        config = prep.Config.from_env(os.environ)
+        prep.require_live_confirmation(config, os.environ)
+        app_profile = os.environ.get("AWS_LAB_APP_PROFILE")
+        prep.require(re.fullmatch(r"[A-Za-z0-9_.@+-]{1,128}", app_profile or "") and app_profile != config.profile,
+                     "Separate named application profile required")
+        prep.distinct_principals(prep.Aws(config), prep.Aws(replace(config, profile=app_profile)), config)
+        return run_matrix(config, app_profile, args.repetitions, args.confirm, args.writers_stopped)
     except KeyboardInterrupt:
         print("Managed matrix interrupted; inspect recovery marker and stop all writers", file=sys.stderr)
         return 130

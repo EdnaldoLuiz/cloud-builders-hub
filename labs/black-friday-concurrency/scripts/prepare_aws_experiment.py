@@ -127,8 +127,26 @@ def clean_environment():
            if not key.startswith(("AWS_", "TF_"))}
     env.update(AWS_IGNORE_CONFIGURED_ENDPOINT_URLS="true", AWS_MAX_ATTEMPTS="1",
                AWS_EC2_METADATA_DISABLED="true", AWS_PAGER="", AWS_CLI_AUTO_PROMPT="off",
-               TF_IN_AUTOMATION="1", TF_INPUT="0")
+               TF_IN_AUTOMATION="1", TF_INPUT="0", TF_WORKSPACE="default")
     return env
+
+
+def require_live_confirmation(config, values):
+    require(values.get("AWS_LAB_LIVE_CONFIRM") == config.confirmation,
+            "Live CLI is disabled without exact AWS_LAB_LIVE_CONFIRM; review IAM, cost and authorization first")
+
+
+def distinct_principals(operator, app, config):
+    identities = [client("sts", "get-caller-identity") for client in (operator, app)]
+    for identity in identities:
+        require(identity.get("Account") == config.account and
+                isinstance(identity.get("Arn"), str) and not identity["Arn"].endswith(":root"),
+                "Both identities must be non-root and in the expected account")
+        require(isinstance(identity.get("UserId"), str) and bool(identity["UserId"]),
+                "Missing STS principal ID")
+    # Assumed-role sessions share the same unique role ID before the colon.
+    require(identities[0]["UserId"].split(":", 1)[0] != identities[1]["UserId"].split(":", 1)[0],
+            "Operator and application must be different IAM principals")
 
 
 def command_json(args, timeout=60):
@@ -383,7 +401,9 @@ def main():
     parser.add_argument("--writers-stopped", action="store_true")
     args = parser.parse_args()
     try:
-        execute(args, Config.from_env(os.environ))
+        config = Config.from_env(os.environ)
+        require_live_confirmation(config, os.environ)
+        execute(args, config)
     except (Refusal, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         # Unexpected schema/command failures must not be treated as empty data.
         print(f"MANAGED_PREPARATION_FAILED: {exc if isinstance(exc, Refusal) else type(exc).__name__}; "

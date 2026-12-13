@@ -206,7 +206,8 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(digest, lab.load_json(self.directory/"deployment.json")["sha256"])
 
     def test_cli_deploy_remains_disabled(self):
-        with patch.object(prep.Config, "from_env", return_value=CONFIG), \
+        with patch.dict("os.environ", {"AWS_LAB_LIVE_CONFIRM": ""}), \
+                patch.object(prep.Config, "from_env", return_value=CONFIG), \
                 patch("sys.argv", ["aws_lab.py", "deploy", "--confirm", CONFIG.confirmation,
                                    "--plan-id", PLAN_ID, "--approve-sha256", "a"*64]), \
                 patch.object(deploy, "deploy") as action, contextlib.redirect_stderr(io.StringIO()) as error:
