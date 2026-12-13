@@ -360,6 +360,8 @@ def main():
     deployment.add_argument("--confirm", required=True)
     deployment.add_argument("--plan-id", required=True)
     deployment.add_argument("--approve-sha256", required=True)
+    import aws_lab_cleanup as cleanup
+    cleanup.add_commands(subs)
     args = parser.parse_args()
     try:
         config = prep.Config.from_env(os.environ)
@@ -373,6 +375,9 @@ def main():
                 operations.connect(config, args)
             else:
                 operations.change_state(config, args, args.command)
+        elif args.command in ("destroy-plan", "destroy", "recover"):
+            # Offline implementation only until explicit live validation gate.
+            raise prep.Refusal("Cleanup CLI is disabled until operator permissions and live validation are approved")
         else:
             raise prep.Refusal("Deploy is disabled until lifecycle teardown and recovery are implemented")
     except KeyboardInterrupt:
