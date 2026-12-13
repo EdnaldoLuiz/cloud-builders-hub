@@ -50,7 +50,7 @@ AWS profile configuration must require nonblank dedicated table names and explic
 
 ## Lifecycle command contract
 
-The future single entry point is `bash scripts/aws-lab.sh <command>`. The plan and preliminary status commands are implemented in 6.3.4b1 and passed offline validation; deployment/bootstrap implementation is present in 6.3.4b2 but disabled at the CLI; 6.3.4b3 start/stop/connect and enhanced status implemented (offline validation pending); destroy and recovery remain pending. Do not run live commands until authorized validation.
+The future single entry point is `bash scripts/aws-lab.sh <command>`. The plan and preliminary status commands are implemented in 6.3.4b1 and passed offline validation; deployment/bootstrap implementation is present in 6.3.4b2 but disabled at the CLI; 6.3.4b3 start/stop/connect and enhanced status passed offline validation; destroy and recovery remain pending. Do not run live commands until authorized validation.
 
 | Command | Behavior |
 | --- | --- |
@@ -109,7 +109,7 @@ Prepare and test everything offline before launching; stop unused compute, prefe
 | 6.3.1 | Approved architecture and lifecycle contract (this document) | Scope recorded, no provisioning |
 | 6.3.2 | [Configurable table names, explicit managed profile safeguards, S3 images](../docs/aws-application.md) | Implemented; 95 Java and seven Python tests passed locally; live AWS validation pending |
 | 6.3.3 | Managed runner, dedicated preparation and separate evidence/audit path | 6.3.3a managed identity guard and single-run support passed 105 Java tests, seven Python tests and eight local smoke runs and read-only batch audit; 6.3.3b managed fixture preparation passed 17 offline Python tests and seven existing auditor tests; 6.3.3c managed matrix and auditor passed 12 new offline tests and all 36 Python tests; live AWS validation pending |
-| 6.3.4 | Terraform and lifecycle manager/bootstrap | 6.3.4a root Terraform configuration passed fmt/init/validate and three mocked tests; generated dependency lock committed. 6.3.4b1 private state, saved plan and preliminary status passed 17 new offline tests and all 53 Python tests. 6.3.4b2 reviewed first deployment and SSM bootstrap passed 14 new offline tests and all 67 Python tests; CLI remains disabled. 6.3.4b3 start/stop/connect and enhanced status implemented; offline validation pending. Destroy, recovery and exact operator permissions next. |
+| 6.3.4 | Terraform and lifecycle manager/bootstrap | 6.3.4a root Terraform configuration passed fmt/init/validate and three mocked tests; generated dependency lock committed. 6.3.4b1 private state, saved plan and preliminary status passed 17 new offline tests and all 53 Python tests. 6.3.4b2 reviewed first deployment and SSM bootstrap passed 14 new offline tests and all 67 Python tests; CLI remains disabled. 6.3.4b3 start/stop/connect and enhanced status passed 16 new offline tests and all 83 Python tests. Destroy, recovery and exact operator permissions next. |
 | 6.3.5 | Approved live smoke validation | Confirm identity/cost/plan, provision with explicit authorization, inspect SSM/runtime/health and managed data, verify cleanup |
 | 6.4 | Managed matrix and EC2 demonstrations | Preserve actual observations, audit and report deviations |
 | 6.5 | Evidence and teardown | Reviewed public datasets, cost/cleanup records, no sensitive raw logs |

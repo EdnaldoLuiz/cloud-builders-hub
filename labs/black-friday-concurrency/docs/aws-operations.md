@@ -1,6 +1,6 @@
 # Lab Manager operational commands (6.3.4b3)
 
-Status: implemented; offline validation pending. No live calls authorized. Deploy remains disabled pending teardown/recovery and operator permissions. Do not invoke these commands against AWS yet.
+Status: implemented and offline validation passed on 2026-12-12. No live calls authorized. Deploy remains disabled pending teardown/recovery and operator permissions. Do not invoke these commands against AWS yet.
 
 All operations resolve exact state-owned instance IDs, verify operator STS identity, table schema/tags, bucket name/owner/controls and EC2 ownership/tags, then require a completed deployment record matching both instances, artifact SHA-256 and transactional strategy. No rebuild, upload, seed, reset or purchases. Stop/start require exact account:region:lab confirmation and --writers-stopped, both local app ports free, no active SSM sessions for either instance, and a uniform source state. Refuse mixed/partial states. Stop disables and stops systemd on both hosts, checks inactive/MainPID=0, disabled unit and free remote port, then requests EC2 stop and waits for both stopped. Start requests start, waits for both running and SSM online, verifies deployed artifact and service user before enabling/starting systemd, then verifies transactional strategy and four catalog IDs using read-only GET. The service is enabled again after start. No data resets. Storage charges can continue when stopped.
 
@@ -35,3 +35,7 @@ python3 -B scripts/test_verify_evidence.py
 ```
 
 Expected 16 new tests plus 67 existing Python tests. No real AWS/SSM session, Terraform plan/apply or EC2 mutation. The shared lock test uses a temporary local directory only. Do not run operational commands until the live validation gate.
+
+## Recorded offline validation
+
+Maintainer-supplied terminal output on 2026-12-12 confirms checkout of `feat/black-friday-lab-manager-operations` (already up to date; reviewed PR head `2d0796959520f21bbe8c579edefaaf8a6b6736c8`, not independently printed by the terminal). Both Bash syntax checks succeeded, followed by all 16 operational tests in 0.031 s, 14 deployment tests in 0.052 s, 17 Lab Manager tests in 0.023 s, 12 managed matrix tests in 0.033 s, 17 managed preparation tests in 0.004 s and seven local auditor tests in 0.027 s. Total: 83 passing Python tests. The previous 105 Java and three Terraform mock tests were not rerun; those components were unchanged. Cumulative validated automated tests: 191. These tests use simulated dependencies and a real local filesystem lock test. No actual AWS API calls, Terraform plan/apply, SSM sessions, EC2 transitions, cloud resource creation or managed workload execution are evidenced by this output. Deploy remains disabled pending teardown, recovery and operator permissions. Real service integration still requires authorized validation.
