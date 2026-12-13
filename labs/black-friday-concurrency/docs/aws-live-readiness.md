@@ -1,6 +1,6 @@
 # Integration and live validation gate (6.3.4c)
 
-Status: static integration review and corrections implemented; offline tests and maintainer approval pending. No account access, IAM mutation, Terraform cloud plan or provisioning performed.
+Status: static integration review and corrections passed offline tests on 2026-12-12; local prerequisite check incomplete (Session Manager plugin missing), maintainer approval pending. No account access, IAM mutation, Terraform cloud plan or provisioning performed.
 
 Changes: wire deploy/destroy/recover to the CLI, but require exact AWS_LAB_LIVE_CONFIRM=account:us-east-1:lab for all live CLI entry points (Lab Manager, fixture and managed matrix). This is an operator acknowledgment, not IAM authorization, a budget enforcement mechanism, or proof the checklist passed. Do not set it before explicit live approval. All earlier per-operation confirmations and plan checks remain. Cleanup uses both binary plan SHA-256 and manifest SHA-256, which binds the reviewed object keys and records; the key list is displayed privately. Allow only expected computed EC2 stop drift (state/public IPv4/public DNS, same ID, stopped with no public IP/DNS) in the destroy plan, while refusing structural drift. Use default Terraform workspace explicitly; reject ambient CLI overrides as before. Verify exact remote readiness marker and distinct STS principal IDs for CLI matrix execution; different named profiles alone are insufficient. No IAM permissions granted by this gate.
 
@@ -35,3 +35,7 @@ bash -n scripts/aws-lab.sh && bash -n infrastructure/bootstrap-app.sh
 python3 -B -m unittest discover -s scripts -p 'test_*.py'
 ```
 Expected 109 Python tests (100 previous + 9 new), no real AWS/Terraform call. The Java/Terraform definitions are unchanged. Real provider JSON and IAM/SSM integration remain pending. This PR prepares the gate but does not approve a live run.
+
+## Recorded offline validation
+
+Maintainer terminal output on 2026-12-12: checkout of `feat/black-friday-lab-manager-integration`, already up to date (reviewed branch head `db4a6d7c9731b59f70f8ef620829cdf7aee020b4`, not independently printed by terminal). Both Bash syntax checks passed; unittest discovery ran 109 tests in 0.197 s, OK. Previous 105 Java and three mocked Terraform tests were not rerun; those components were unchanged. Cumulative validated automated tests: 217. Local doctor: Python 3.13.5, AWS CLI 2.36.18, Terraform 1.15.8, Java 25.0.5.1 LTS, Git 2.43.0, iproute2 6.1.0, Bash 5.2.21 all compatible. `session-manager-plugin: MISSING`; `LOCAL_PREFLIGHT FAILED session-manager-plugin`. Install the official Ubuntu x86_64 package and rerun doctor. No AWS identity, permissions, billing or live service behavior checked. PR remains draft until local preflight is complete. No live authorization granted.
