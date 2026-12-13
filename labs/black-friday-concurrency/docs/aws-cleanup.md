@@ -19,3 +19,18 @@ bash scripts/aws-lab.sh destroy --confirm <account>:us-east-1:<lab> --writers-st
 Use --recovery on both destroy phases only for reviewed outstanding markers. See [operator permissions](aws-operator-iam.md). 
 
 References: [Terraform JSON plans](https://developer.hashicorp.com/terraform/internals/json-format), [destroy mode](https://developer.hashicorp.com/terraform/cli/commands/plan), [S3 DeleteObjects](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObjects.html), [EC2 DescribeVolumes](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeVolumes.html).
+
+## Offline validation
+
+```bash
+bash -n scripts/aws-lab.sh && bash -n infrastructure/bootstrap-app.sh
+python3 -B scripts/test_aws_lab_cleanup.py
+python3 -B scripts/test_aws_lab_operations.py
+python3 -B scripts/test_aws_lab_deploy.py
+python3 -B scripts/test_aws_lab.py
+python3 -B scripts/test_aws_matrix.py
+python3 -B scripts/test_prepare_aws_experiment.py
+python3 -B scripts/test_verify_evidence.py
+```
+
+Expected 17 new Python tests and 83 previous Python tests. All cloud/Terraform dependencies mocked. Live IAM, destroy JSON format, partial-state and cleanup behavior remain unvalidated. The operator permission inventory is intentionally not an applied policy. Do not enable the CLI until permissions, safety review and explicit live authorization are complete.

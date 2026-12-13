@@ -79,6 +79,8 @@ def identity_from_state(config, resources, values):
                     "Root volume deletion not verified")
             volume = blocks[0]["volume_id"]
             require(re.fullmatch(r"vol-(?:[0-9a-f]{8}|[0-9a-f]{17})", volume), "Invalid root volume")
+            require(ident not in records["instances"] and volume not in records["volumes"],
+                    "Duplicate instance or volume ID")
             records["instances"][ident] = name
             records["volumes"][volume] = name + "-root"
         elif addr in EC2_RESOURCES:
@@ -124,6 +126,10 @@ def identity_from_state(config, resources, values):
     require(len(records["instances"]) == len(records["volumes"]), "Duplicate instance/volume identity")
     require(records["bucket"] or not any(a.startswith("aws_s3_bucket_") for a in resources),
             "Bucket controls without bucket state; manual reconciliation required")
+    require(records["role"] or not any(a in resources for a in
+            ("aws_iam_role_policy.app", "aws_iam_role_policy_attachment.ssm")),
+            "Role bindings without role state; manual reconciliation required")
+    records["tables"].sort()
     return records
 
 
@@ -175,7 +181,7 @@ def bucket_keys(config, bucket):
     return keys
 
 
-def verify_live(config, aws, records, require_stopped=True):
+def verify_live(config, aws, records, require_stopped=True, require_detached=True):
     found = live_instances(aws, config, records)
     if require_stopped:
         require(all(i["State"]["Name"] == "stopped" for i in found),
@@ -202,12 +208,15 @@ def verify_live(config, aws, records, require_stopped=True):
         profile = iam(config, "get-instance-profile", InstanceProfileName=records["profile"])["InstanceProfile"]
         require(profile["Arn"] == f"arn:aws:iam::{config.account}:instance-profile/{records['profile']}",
                 "Instance profile mismatch")
-        prep.verify_tags(profile.get("Tags"), config.tags(records["profile"]))
+        tags = iam(config, "list-instance-profile-tags", InstanceProfileName=records["profile"])
+        require(not tags.get("IsTruncated"), "Unexpected profile tag pagination")
+        prep.verify_tags(tags["Tags"], config.tags(records["profile"]))
     if records["policy"]:
         policy = iam(config, "get-policy", PolicyArn=records["policy"])["Policy"]
-        require(policy["Arn"] == records["policy"] and policy["AttachmentCount"] == 0
-                and policy.get("PermissionsBoundaryUsageCount", 0) == 0,
-                "Detach the lab application policy before destruction")
+        require(policy["Arn"] == records["policy"], "Policy ARN mismatch")
+        if require_detached:
+            require(policy["AttachmentCount"] == 0 and policy.get("PermissionsBoundaryUsageCount", 0) == 0,
+                    "Detach the lab application policy before destruction")
         tags = iam(config, "list-policy-tags", PolicyArn=records["policy"])
         require(not tags.get("IsTruncated"), "Unexpected policy tag pagination")
         prep.verify_tags(tags["Tags"], config.tags(config.name + "-local-app"))
@@ -344,7 +353,7 @@ def absence(config, aws, records):
     # profile, policy, VPC and instance names. They never delete tag matches.
     lab.check_initial_collisions(aws, config)
     # Additional orphan check for EBS tagged to this lab. No tag-based deletion.
-    for name in records["volumes"].values():
+    for name in (config.name + "-app-01-root", config.name + "-app-02-root"):
         response = aws("ec2", "describe-volumes", Filters=[{"Name": "tag:Name", "Values": [name]}])
         require(not response.get("Volumes") and not response.get("NextToken"), "Tagged volume remains")
 
@@ -421,6 +430,12 @@ def recover(config, args):
             # Print only exact state identities, not full state or credentials.
             print(json.dumps(records, indent=2, sort_keys=True))
             print("Inspect recorded resources and SSM commands; no marker changed")
+            history = config.directory / "recovery"
+            if history.is_dir():
+                prep.private_path(history, directory=True)
+                for prior in sorted(history.glob("destroy-*/inventory.json")):
+                    prep.private_path(prior.parent, directory=True)
+                    print("PREVIOUS_DESTROY_INVENTORY " + prior.parent.name + " " + json.dumps(lab.load_json(prior), sort_keys=True))
             return
         require(args.writers_stopped and args.evidence_backed_up and bool(current),
                 "Explicit recovery acknowledgment, stopped writers and evidence backup required")
@@ -455,7 +470,7 @@ def recover(config, args):
         else:
             require(set(current) == {"matrix-in-progress"}, "Lifecycle failures must be reconciled separately")
             require(set(resources) == lab.ADDRESSES, "Matrix acknowledgment requires complete lab")
-            verify_live(config, aws, records)
+            verify_live(config, aws, records, require_detached=False)
             snapshot = prep.snapshot(aws, config)
             # Preserve marker and persisted state snapshot before explicit
             # acknowledgment. Never change inventory here.
