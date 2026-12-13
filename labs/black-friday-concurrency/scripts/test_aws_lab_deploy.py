@@ -248,6 +248,40 @@ class DeploymentTests(unittest.TestCase):
         self.assertTrue((self.directory/"applied-once").exists())
         self.assertEqual(digest, lab.load_json(self.directory/"deployment.json")["sha256"])
 
+    def test_recovery_bootstrap_never_applies_and_retains_marker_on_failure(self):
+        import aws_lab_cleanup as cleanup
+        self.state.write_text("reviewed state")
+        self.state.chmod(0o600)
+        marker = self.directory / "lifecycle-in-progress"
+        lab.write_json(marker, {"operation": "deploy", "plan_id": PLAN_ID})
+        lab.write_json(self.directory / "applied-once", {"plan_id": PLAN_ID})
+        args = argparse.Namespace(confirm=CONFIG.confirmation,
+                                  approve_state_sha256=lab.sha(self.state))
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(prep, "lifecycle_lock", return_value=contextlib.nullcontext(self.state)))
+            aws = stack.enter_context(patch.object(prep, "Aws")).return_value
+            aws.return_value = {"Count": 0}
+            for module, name, result in [
+                (lab, "check_identity", None), (lab, "configuration_fingerprint", self.fingerprint),
+                (cleanup, "private_inputs", VALUES), (lab, "state_inventory", ({}, IDS)),
+                (cleanup, "state_resources", {}), (cleanup, "identity_from_state", {}),
+                (cleanup, "verify_live", []), (prep, "verify_identity", None),
+                (deploy, "instances", None), (deploy, "managed_bucket", BUCKET),
+                (deploy, "bucket_verify", None), (prep, "verify_local_ports", None),
+                (deploy, "wait_online", None), (deploy, "build", (self.root/"app.jar", self.root))
+            ]:
+                stack.enter_context(patch.object(module, name, return_value=result))
+            tf = stack.enter_context(patch.object(lab, "tf"))
+            bootstrap = stack.enter_context(patch.object(deploy, "complete_bootstrap",
+                                                          side_effect=prep.Refusal("fixture failure")))
+            with self.assertRaises(prep.Refusal):
+                deploy.recover_bootstrap(CONFIG, args)
+            self.assertEqual("bootstrap-recovery", lab.load_json(marker)["operation"])
+            with self.assertRaises(prep.Refusal):
+                deploy.recover_bootstrap(CONFIG, args)
+            bootstrap.assert_called_once()
+            tf.assert_not_called()
+
     def test_cli_deploy_remains_disabled(self):
         with patch.dict("os.environ", {"AWS_LAB_LIVE_CONFIRM": ""}), \
                 patch.object(prep.Config, "from_env", return_value=CONFIG), \

@@ -361,6 +361,9 @@ def main():
     deployment.add_argument("--confirm", required=True)
     deployment.add_argument("--plan-id", required=True)
     deployment.add_argument("--approve-sha256", required=True)
+    recovery_bootstrap = subs.add_parser("recover-bootstrap", help="Resume bootstrap after a reconciled first apply")
+    recovery_bootstrap.add_argument("--confirm", required=True)
+    recovery_bootstrap.add_argument("--approve-state-sha256", required=True)
     import aws_lab_cleanup as cleanup
     cleanup.add_commands(subs)
     args = parser.parse_args()
@@ -389,6 +392,9 @@ def main():
         elif args.command == "deploy":
             import aws_lab_deploy as deployment
             deployment.deploy(config, args)
+        elif args.command == "recover-bootstrap":
+            import aws_lab_deploy as deployment
+            deployment.recover_bootstrap(config, args)
     except KeyboardInterrupt:
         print("Interrupted; check recovery markers and actual resource state", file=sys.stderr)
         return 130
