@@ -1,6 +1,6 @@
 # Lab Manager operational commands (6.3.4b3)
 
-Status: implemented and offline validation passed on 2026-12-12. No live calls authorized. Deploy remains disabled pending teardown/recovery and operator permissions. Do not invoke these commands against AWS yet.
+Status: implemented and offline validation passed on 2026-12-12. No live calls authorized. Live commands require explicit acknowledgment after [integration and operator permission review](aws-live-readiness.md). Do not invoke these commands against AWS yet.
 
 All operations resolve exact state-owned instance IDs, verify operator STS identity, table schema/tags, bucket name/owner/controls and EC2 ownership/tags, then require a completed deployment record matching both instances, artifact SHA-256 and transactional strategy. No rebuild, upload, seed, reset or purchases. Stop/start require exact account:region:lab confirmation and --writers-stopped, both local app ports free, no active SSM sessions for either instance, and a uniform source state. Refuse mixed/partial states. Stop disables and stops systemd on both hosts, checks inactive/MainPID=0, disabled unit and free remote port, then requests EC2 stop and waits for both stopped. Start requests start, waits for both running and SSM online, verifies deployed artifact and service user before enabling/starting systemd, then verifies transactional strategy and four catalog IDs using read-only GET. The service is enabled again after start. No data resets. Storage charges can continue when stopped.
 

@@ -243,7 +243,23 @@ def validate_destroy_plan(data, resources, inputs):
     require(str(data.get("format_version", "")).split(".")[0] == "1"
             and data.get("complete") is True and data.get("errored") is False,
             "Incomplete or errored destroy plan")
-    require(not data.get("resource_drift"), "State drift; reconcile before deletion")
+    # EC2 stop/start intentionally changes computed state and public address.
+    # No other drift is allowed; live ownership and stopped-state checks are
+    # still mandatory before planning and again before execution.
+    for drift in data.get("resource_drift", []):
+        address = drift.get("address")
+        change = drift.get("change", {})
+        before, after = change.get("before"), change.get("after")
+        require(address in resources and address.startswith("aws_instance.app[")
+                and drift.get("mode") == "managed" and change.get("actions") == ["update"]
+                and isinstance(before, dict) and isinstance(after, dict)
+                and before.get("id") == after.get("id") == resources[address]["id"]
+                and after.get("instance_state") == "stopped"
+                and not after.get("public_ip") and not after.get("public_dns"),
+                "Unexpected state drift; reconcile before deletion")
+        changed = {key for key in before.keys() | after.keys() if before.get(key) != after.get(key)}
+        require(changed <= {"instance_state", "public_ip", "public_dns"},
+                "Unexpected structural drift; reconcile before deletion")
     require({key: value["value"] for key, value in data["variables"].items()} == inputs,
             "Plan input mismatch")
     seen = set()
@@ -296,7 +312,10 @@ def destroy_plan(config, args):
                        "records": records, "keys": keys, "markers": marker_hashes, "count": count})
         print(lab.tf("show", "-no-color", file))
         print(f"DESTROY_PLAN_SAVED {target.name} resources={count} objects={len(keys)}")
+        for key in keys:
+            print(f"DESTROY_OBJECT {key}")
         print(f"DESTROY_PLAN_SHA256 {lab.sha(file)}")
+        print(f"DESTROY_MANIFEST_SHA256 {lab.sha(target / 'manifest.json')}")
         print("No resource or object deletion performed.")
 
 
@@ -309,7 +328,12 @@ def verify_destroy(config, state, args):
     prep.private_path(target, directory=True)
     file = target / "review.tfplan"
     prep.private_path(file)
-    manifest = lab.load_json(target / "manifest.json")
+    manifest_path = target / "manifest.json"
+    prep.private_path(manifest_path)
+    require(re.fullmatch(HASH, args.approve_manifest_sha256 or "")
+            and lab.sha(manifest_path) == args.approve_manifest_sha256,
+            "Reviewed destruction manifest hash mismatch")
+    manifest = lab.load_json(manifest_path)
     require(manifest["identity"] == config.confirmation and manifest["fingerprint"] == lab.configuration_fingerprint(),
             "Destroy plan identity/configuration mismatch")
     require(manifest["state_sha256"] == lab.sha(state)
@@ -495,6 +519,7 @@ def add_commands(subs):
         if name == "destroy":
             cmd.add_argument("--plan-id", required=True)
             cmd.add_argument("--approve-sha256", required=True)
+            cmd.add_argument("--approve-manifest-sha256", required=True)
     cmd = subs.add_parser("recover")
     cmd.add_argument("--confirm", required=True)
     modes = cmd.add_mutually_exclusive_group()
