@@ -146,6 +146,22 @@
         },
         {
           "Effect": "Allow",
+          "Action": "s3:TagResource",
+          "Resource": "arn:aws:s3:::drop-lab-assets-????????????????",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestedRegion": "us-east-1",
+              "aws:RequestTag/Project": "black-friday-experiment",
+              "aws:RequestTag/Environment": "lab",
+              "aws:RequestTag/ManagedBy": "terraform"
+            },
+            "StringEqualsIfExists": {
+              "s3:ResourceAccount": "${var.expected_account_id}"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
           "Action": [
             "s3:DeleteBucket",
             "s3:GetBucketLocation",
@@ -172,7 +188,11 @@
             "s3:GetBucketWebsite",
             "s3:GetBucketRequestPayment",
             "s3:ListBucket",
-            "s3:ListBucketMultipartUploads"
+            "s3:ListBucketMultipartUploads",
+            "s3:GetAccelerateConfiguration",
+            "s3:ListTagsForResource",
+            "s3:TagResource",
+            "s3:UntagResource"
           ],
           "Resource": "arn:aws:s3:::drop-lab-assets-????????????????",
           "Condition": {
@@ -529,6 +549,18 @@
               "aws:ResourceTag/Project": "black-friday-experiment",
               "aws:ResourceTag/Environment": "lab",
               "aws:ResourceTag/ManagedBy": "terraform"
+            }
+          }
+        },
+        {
+          "Effect": "Allow",
+          "Action": "ec2:AuthorizeSecurityGroupEgress",
+          "Resource": "arn:aws:ec2:us-east-1:${var.expected_account_id}:security-group-rule/*",
+          "Condition": {
+            "StringEquals": {
+              "aws:RequestTag/Project": "black-friday-experiment",
+              "aws:RequestTag/Environment": "lab",
+              "aws:RequestTag/ManagedBy": "terraform"
             }
           }
         }
