@@ -101,6 +101,49 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaises(prep.Refusal):
             self.verify()
 
+    def test_build_archives_from_repository_root(self):
+        # Exercise real git archive and tar in a disposable repository, while
+        # replacing the Java version check and Maven build with local fixtures.
+        repo = self.root / "repo"
+        source = repo / "labs" / "black-friday-concurrency"
+        images = source / "src/main/resources/static/images"
+        images.mkdir(parents=True)
+        (source / "mvnw").write_text("fixture wrapper")
+        (images / "headphones.webp").write_bytes(b"fixture image")
+        (repo / "outside.txt").write_text("not part of lab")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "-c", "user.name=Fixture", "-c",
+                        "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
+                        "commit", "-qm", "fixture"], cwd=repo, check=True)
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo,
+                                         text=True).strip()
+        real_output = subprocess.check_output
+        real_run = subprocess.run
+
+        def output(args, **kwargs):
+            if args == ["java", "-version"]:
+                return 'openjdk version "25.0.1"'
+            return real_output(args, **kwargs)
+
+        def run(args, **kwargs):
+            if args[0] == "./mvnw":
+                extracted = kwargs["cwd"]
+                self.assertEqual("fixture wrapper", (extracted / "mvnw").read_text())
+                self.assertFalse((extracted.parents[1] / "outside.txt").exists())
+                target = extracted / "target"
+                target.mkdir()
+                (target / "black-friday-concurrency-0.0.1-SNAPSHOT.jar").write_bytes(b"jar")
+                return subprocess.CompletedProcess(args, 0)
+            return real_run(args, **kwargs)
+
+        with patch.object(lab, "ROOT", source), \
+                patch.object(deploy.subprocess, "check_output", side_effect=output), \
+                patch.object(deploy.subprocess, "run", side_effect=run):
+            jar, assets = deploy.build(CONFIG, commit, self.directory)
+        self.assertEqual(b"jar", jar.read_bytes())
+        self.assertEqual(b"fixture image", (assets / "headphones.webp").read_bytes())
+
     def test_upload_checks_expected_owner_conditional_and_hash(self):
         file = self.root / "app.jar"
         file.write_bytes(b"artifact")
