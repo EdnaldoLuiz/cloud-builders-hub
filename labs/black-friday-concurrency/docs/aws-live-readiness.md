@@ -10,7 +10,7 @@ From lab root, run:
 ```bash
 bash scripts/aws-lab.sh doctor
 ```
-Only executable version checks, no account configuration or AWS API calls. Python >=3.10, AWS CLI v2, Terraform >=1.9,<2, Java 25, Session Manager plugin, Git, ss and Bash. For missing tools use official installers: [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), [Session Manager Ubuntu](https://docs.aws.amazon.com/systems-manager/latest/userguide/install-plugin-debian-and-ubuntu.html), [signature verification](https://docs.aws.amazon.com/systems-manager/latest/userguide/install-plugin-linux-verify-signature.html). No upgrades needed for already compatible versions. Maven wrapper uses the reviewed checkout; ensure JAVA_HOME matches Java 25.
+Only executable version checks, no account configuration or AWS API calls. Python >=3.10, AWS CLI v2, Terraform >=1.9,<2, Java 25, Session Manager plugin, Git, ss and Bash. For missing tools use official installers: [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), [Session Manager Ubuntu](https://docs.aws.amazon.com/systems-manager/latest/userguide/install-plugin-debian-and-ubuntu.html), [signature verification](https://docs.aws.amazon.com/systems-manager/latest/userguide/install-plugin-linux-verify-signature.html). No upgrades needed for already compatible versions. The tool check is not an account authorization and does not validate actual provider schemas or session behavior. Maven wrapper uses the reviewed checkout; ensure JAVA_HOME matches Java 25.
 
 ## Identity and permission gate
 

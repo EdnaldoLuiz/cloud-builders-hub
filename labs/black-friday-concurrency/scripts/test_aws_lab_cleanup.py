@@ -248,7 +248,8 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual([{"stock": 1}, []], record["snapshot"])
 
     def test_cleanup_cli_disabled(self):
-        with patch.object(prep.Config, "from_env", return_value=CONFIG), \
+        with patch.dict("os.environ", {"AWS_LAB_LIVE_CONFIRM": ""}), \
+                patch.object(prep.Config, "from_env", return_value=CONFIG), \
                 patch("sys.argv", ["aws_lab.py", "recover", "--confirm", CONFIG.confirmation]), \
                 patch.object(clean, "recover") as recover, contextlib.redirect_stderr(io.StringIO()) as error:
             self.assertEqual(1, lab.main())

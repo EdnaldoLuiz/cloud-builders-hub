@@ -199,6 +199,8 @@ def main():
     try:
         config = prep.Config.from_env(os.environ)
         prep.require_live_confirmation(config, os.environ)
+        prep.require(args.confirm == config.confirmation and args.writers_stopped,
+                     "Exact account:region:lab confirmation and writer-stop acknowledgment required")
         app_profile = os.environ.get("AWS_LAB_APP_PROFILE")
         prep.require(re.fullmatch(r"[A-Za-z0-9_.@+-]{1,128}", app_profile or "") and app_profile != config.profile,
                      "Separate named application profile required")
