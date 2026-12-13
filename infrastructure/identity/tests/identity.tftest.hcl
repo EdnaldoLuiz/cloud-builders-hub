@@ -24,6 +24,30 @@ run "dedicated_roles" {
   }
 
   assert {
+    condition = anytrue([
+      for statement in local.operator_ec2.Statement :
+      try(statement.Action == "ec2:AuthorizeSecurityGroupEgress" &&
+        statement.Resource == "arn:aws:ec2:us-east-1:${var.expected_account_id}:security-group-rule/*" &&
+        statement.Condition.StringEquals["aws:RequestTag/Project"] == "black-friday-experiment" &&
+        statement.Condition.StringEquals["aws:RequestTag/Environment"] == "lab" &&
+        statement.Condition.StringEquals["aws:RequestTag/ManagedBy"] == "terraform", false)
+    ])
+    error_message = "New tagged egress rules require request-tag authorization."
+  }
+
+  assert {
+    condition = anytrue([
+      for statement in local.operator_policy.Statement :
+      try(contains(tolist(statement.Action), "s3:GetAccelerateConfiguration") &&
+        contains(tolist(statement.Action), "s3:ListTagsForResource") &&
+        contains(tolist(statement.Action), "s3:TagResource") &&
+        contains(tolist(statement.Action), "s3:UntagResource") &&
+        statement.Condition.StringEquals["s3:ResourceAccount"] == var.expected_account_id, false)
+    ])
+    error_message = "Bucket configuration and tagging permissions must remain account scoped."
+  }
+
+  assert {
     condition     = length(jsonencode(local.operator_policy)) <= 10240
     error_message = "Operator inline policy exceeds IAM limit."
   }
