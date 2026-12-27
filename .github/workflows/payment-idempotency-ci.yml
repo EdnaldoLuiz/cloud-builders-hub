@@ -23,6 +23,9 @@ jobs:
         with:
           distribution: corretto
           java-version: '25'
+      - name: Test managed runner guardrails offline
+        working-directory: labs/payment-idempotency/experiments
+        run: python3 -m unittest -v test_managed
       - name: Start and initialize DynamoDB Local
         working-directory: labs/payment-idempotency
         run: |

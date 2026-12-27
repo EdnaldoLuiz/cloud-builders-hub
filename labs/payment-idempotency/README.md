@@ -1,6 +1,6 @@
 # Payment Idempotency Lab
 
-Status: In progress — all five strategies and controlled integration checks implemented. Formal experiment runner and actual process-crash recovery scenario implemented; recorded formal results and managed-AWS validation remain pending.
+Status: Five strategies implemented; 51 controlled local cases verified and recorded. Managed DynamoDB cross-check is prepared but not executed.
 
 ## Problem and learning objective
 
@@ -25,11 +25,11 @@ A small payment API first processes simulated payments locally. A later mileston
 flowchart LR
     C[Client / experiment runner] --> A[Payment API]
     A --> I[(Local payment records)]
-    A -. Later: HTTP .-> P[Simulated provider]
+    A -->|HTTP| P[Simulated provider]
     P --> L[(Provider charge records)]
 ```
 
-Planned technologies: Java 25, Spring Boot, Maven Wrapper, AWS SDK for Java v2, DynamoDB Local, Amazon DynamoDB and a temporary EC2 deployment. Docker Compose will support local execution. The provider's records remain logically independent of the API's transaction boundary. No AWS resources are required for the bootstrap.
+Planned technologies: Java 25, Spring Boot, Maven Wrapper, AWS SDK for Java v2, DynamoDB Local, Amazon DynamoDB. The managed cross-check retains the two loopback JVMs; EC2 is not required to test the persistence boundary. Docker Compose will support local execution. The provider's records remain logically independent of the API's transaction boundary. No AWS resources are required for the bootstrap.
 
 ### Planned strategies
 
@@ -56,7 +56,7 @@ For identity-based strategies, the client reuses one key for one intent; a finge
 | E07 | Lost provider response after charging |
 | E08 | API interruption after the provider confirms, before the API persists confirmation |
 
-Faults will be injected only in the isolated lab. We will compare persisted effects independently of HTTP status, and capture requests, provider attempts, charge identifiers, recovery outcomes and invariant violations. The strategy expectations above are hypotheses. The local integration suite covers sequential duplication, deterministic contention, payload conflict and separate intents; the detailed experiment runner and formal evidence will be introduced in subsequent milestones.
+Faults will be injected only in the isolated lab. We will compare persisted effects independently of HTTP status, and capture requests, provider attempts, charge identifiers, recovery outcomes and invariant violations. The strategy expectations above are hypotheses. The local integration suite covers sequential duplication, deterministic contention, payload conflict and separate intents; the formal runner independently verifies persisted effects in the selected matrix.
 
 ## Local setup and strategies S01–S03
 
@@ -73,7 +73,7 @@ RUN_DYNAMODB_LOCAL_TESTS=true ./mvnw clean verify
 ./mvnw spring-boot:run
 ```
 
-On Windows, use `mvnw.cmd` and set the integration-test environment variable using the shell's syntax. Without that variable, the context smoke test still runs but the DynamoDB integration tests are skipped. The local API defaults to loopback port 8081 and the database to loopback port 8001, avoiding the DROP lab's default ports. The local profile explicitly uses dummy credentials and a loopback endpoint. A managed-AWS profile is not implemented yet.
+On Windows, use `mvnw.cmd` and set the integration-test environment variable using the shell's syntax. Without that variable, the context smoke test still runs but the DynamoDB integration tests are skipped. The local API defaults to loopback port 8081 and the database to loopback port 8001, avoiding the DROP lab's default ports. The local profile explicitly uses dummy credentials and a loopback endpoint. The managed profile is explicitly opt-in; see [managed cross-check](experiments/managed-aws.md).
 
 ### Data model and API
 
@@ -100,7 +100,7 @@ for attempt in 1 2; do
 done
 ```
 
-Expected: two 201 responses and two distinct charge IDs. The automated integration test independently reads both DynamoDB records and counts the charges for the key after both requests complete, demonstrating the baseline violation rather than relying on HTTP status alone. An additional test checks that an invalid amount is rejected without creating a charge. Restart with `LAB_PAYMENT_STRATEGY=check-then-act` or `LAB_PAYMENT_STRATEGY=atomic` and generate a fresh key to compare sequential replay. The integration tests synchronize both concurrent requests immediately after the initial intent lookup using a test-only barrier. They check that S02 creates two records under the induced race while S03 creates one. They also check incompatible payloads and independent equal-valued intents under S03. These are smoke/integration checks, not formal E01–E08 measurements. E02 is also exercised by a real client-side timeout after the local commit; formal measurements remain pending.
+Expected: two 201 responses and two distinct charge IDs. The automated integration test independently reads both DynamoDB records and counts the charges for the key after both requests complete, demonstrating the baseline violation rather than relying on HTTP status alone. An additional test checks that an invalid amount is rejected without creating a charge. Restart with `LAB_PAYMENT_STRATEGY=check-then-act` or `LAB_PAYMENT_STRATEGY=atomic` and generate a fresh key to compare sequential replay. The integration tests synchronize both concurrent requests immediately after the initial intent lookup using a test-only barrier. They check that S02 creates two records under the induced race while S03 creates one. They also check incompatible payloads and independent equal-valued intents under S03. These are smoke/integration checks, not formal E01–E08 measurements. E02 is also exercised by a real client-side timeout after the local commit; formal observations are recorded below.
 
 ## Distributed strategies S04–S05
 
@@ -137,7 +137,7 @@ See [experiments/README.md](experiments/README.md) for the 51-case local run, de
 
 ## Results, costs and cleanup
 
-Formal experiment results remain pending. GitHub Actions runs the context smoke test and local HTTP/DynamoDB integration tests on Java 25 using the dedicated Compose service. No real payment data, real AWS credentials or managed AWS resources are involved. For local cleanup, stop the API and run `docker compose down -v` from the lab root. DynamoDB Local runs in memory; stopping the database discards the lab data. Future managed-AWS validation will have separate setup, permissions, cost and teardown instructions. Production authentication and tenant isolation are outside the experiment; the final strategy will not claim universal exactly-once delivery.
+[Local results: 51/51 cases matched the hypotheses on December 27, 2026](experiments/evidence/local-2026-12-27/README.md). GitHub Actions runs the context smoke test and local HTTP/DynamoDB integration tests on Java 25 using the dedicated Compose service. No real payment data, real AWS credentials or managed AWS resources are involved. For local cleanup, stop the API and run `docker compose down -v` from the lab root. DynamoDB Local runs in memory; stopping the database discards the lab data. A separate [managed DynamoDB cross-check](experiments/managed-aws.md) covers E03, E07 and E08 in 18 cases with disposable tables, explicit account verification and cleanup. No managed run has yet been recorded. Production authentication and tenant isolation are outside the experiment; the final strategy will not claim universal exactly-once delivery.
 
 ## References
 
