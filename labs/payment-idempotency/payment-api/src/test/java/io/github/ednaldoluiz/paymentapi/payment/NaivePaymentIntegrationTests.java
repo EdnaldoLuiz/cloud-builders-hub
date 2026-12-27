@@ -20,7 +20,8 @@ import software.amazon.awssdk.services.dynamodb.model.Select;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "lab.payment.strategy=naive")
 @ActiveProfiles("local")
 @EnabledIfEnvironmentVariable(named = "RUN_DYNAMODB_LOCAL_TESTS", matches = "true")
 class NaivePaymentIntegrationTests {

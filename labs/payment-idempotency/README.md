@@ -1,6 +1,6 @@
 # Payment Idempotency Lab
 
-Status: In progress — local DynamoDB setup and naive S01 baseline implemented. Protected strategies, formal experiments and managed-AWS validation remain pending.
+Status: In progress — local strategies S01–S03 implemented. Distributed strategies, response-loss fault injection, formal experiments and managed-AWS validation remain pending.
 
 ## Problem and learning objective
 
@@ -56,9 +56,9 @@ For identity-based strategies, the client reuses one key for one intent; a finge
 | E07 | Lost provider response after charging |
 | E08 | API interruption after the provider confirms, before the API persists confirmation |
 
-Faults will be injected only in the isolated lab. We will compare persisted effects independently of HTTP status, and capture requests, provider attempts, charge identifiers, recovery outcomes and invariant violations. The strategy expectations above are hypotheses. The integration test exercises the S01 sequential-duplicate case; the detailed experiment runner and formal evidence will be introduced in subsequent milestones.
+Faults will be injected only in the isolated lab. We will compare persisted effects independently of HTTP status, and capture requests, provider attempts, charge identifiers, recovery outcomes and invariant violations. The strategy expectations above are hypotheses. The local integration suite covers sequential duplication, deterministic contention, payload conflict and separate intents; the detailed experiment runner and formal evidence will be introduced in subsequent milestones.
 
-## Local setup and S01 baseline
+## Local setup and strategies S01–S03
 
 Prerequisites: Java 25, Docker with Compose v2, and access to Maven Central and the container registries. Maven Wrapper 3.3.4 pins Maven 3.9.11. The lab uses Spring Boot 4.0.10, AWS SDK BOM 2.59.16, DynamoDB Local 3.3.1 and AWS CLI 2.31.0.
 
@@ -77,18 +77,18 @@ On Windows, use `mvnw.cmd` and set the integration-test environment variable usi
 
 ### Data model and API
 
-`PaymentLabCharges` is a dedicated table with string partition key `chargeId`. Each item represents one effective simulated charge: `chargeId`, `intentKey`, `amountMinor` (integer cents), `currency` (USD) and UTC `createdAt`. There is no idempotency record yet. The conditional insert protects the unique charge ID from overwrites, not the payment intent from repetition.
+`PaymentLabCharges` is a dedicated table with string partition key `chargeId`. Each item represents one effective simulated charge: `chargeId`, `intentKey`, `amountMinor` (integer cents), `currency` (USD) and UTC `createdAt`. The conditional insert protects the charge ID from overwrites. A separate `PaymentLabIntents` table uses string partition key `intentKey`, and stores a canonical request fingerprint and the original charge ID. For this fixed payload, the fingerprint directly compares currency and integer amount. The lab has a single identity scope and no TTL. Do not reuse keys when switching between experiment strategies.
 
 | Method | Contract |
 | --- | --- |
 | POST /api/payments | Required Idempotency-Key header (1–128 nonblank characters), JSON positive amountMinor and USD currency; 201 and Location after persistence. |
 | GET /api/payments/{chargeId} | Consistent read of a charge; 200 if found, 404 otherwise. |
 
-The naive strategy deliberately creates a different charge ID for each accepted request; the supplied key is recorded only for observation. This is not a production payment API and must not be exposed publicly.
+Select the strategy at process startup using `LAB_PAYMENT_STRATEGY`: `naive` (S01), `check-then-act` (S02), or `atomic` (S03, default). Unknown strategies fail startup. S01 deliberately creates a new charge for every request. S02 reads the intent with a consistent read, then writes the charge and intent separately; two callers may both see an absent record. S03 conditionally inserts both records in one DynamoDB transaction and replays the winning charge. For S02 and S03, the same key with an incompatible payload is rejected with 422, and a matching replay returns the original 201 receipt and Location. S03 bounds contention retries and returns 503 if the outcome remains unresolved after retries; a caller must reuse the same key. This is not a production payment API and must not be exposed publicly.
 
 ### Reproduce sequential duplication
 
-With the API running, execute the same request twice, without changing the key:
+Start the API with `LAB_PAYMENT_STRATEGY=naive ./mvnw spring-boot:run`. Execute the same request twice, without changing the key:
 
 ```bash
 key="$(cat /proc/sys/kernel/random/uuid)"
@@ -100,7 +100,7 @@ for attempt in 1 2; do
 done
 ```
 
-Expected: two 201 responses and two distinct charge IDs. The automated integration test independently reads both DynamoDB records and counts the charges for the key after both requests complete, demonstrating the baseline violation rather than relying on HTTP status alone. A second test checks that an invalid amount is rejected without creating a charge. This is a smoke/integration check, not the full E01–E08 formal experiment matrix.
+Expected: two 201 responses and two distinct charge IDs. The automated integration test independently reads both DynamoDB records and counts the charges for the key after both requests complete, demonstrating the baseline violation rather than relying on HTTP status alone. An additional test checks that an invalid amount is rejected without creating a charge. Restart with `LAB_PAYMENT_STRATEGY=check-then-act` or `LAB_PAYMENT_STRATEGY=atomic` and generate a fresh key to compare sequential replay. The integration tests synchronize both concurrent requests immediately after the initial intent lookup using a test-only barrier. They check that S02 creates two records under the induced race while S03 creates one. They also check incompatible payloads and independent equal-valued intents under S03. These are smoke/integration checks, not formal E01–E08 measurements. The controlled loss of an HTTP response after commit (E02) will be implemented and measured separately.
 
 ## Results, costs and cleanup
 
