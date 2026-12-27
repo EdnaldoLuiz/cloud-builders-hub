@@ -23,12 +23,7 @@ public class PaymentChargeRepository {
     public void insert(PaymentCharge charge) {
         dynamoDb.putItem(request -> request
                 .tableName(tableName)
-                .item(Map.of(
-                        "chargeId", string(charge.chargeId()),
-                        "intentKey", string(charge.intentKey()),
-                        "amountMinor", AttributeValue.fromN(Long.toString(charge.amountMinor())),
-                        "currency", string(charge.currency()),
-                        "createdAt", string(charge.createdAt().toString())))
+                .item(toItem(charge))
                 .conditionExpression("attribute_not_exists(#id)")
                 .expressionAttributeNames(Map.of("#id", "chargeId")));
     }
@@ -47,6 +42,15 @@ public class PaymentChargeRepository {
                 Long.parseLong(item.get("amountMinor").n()),
                 item.get("currency").s(),
                 Instant.parse(item.get("createdAt").s())));
+    }
+
+    static Map<String, AttributeValue> toItem(PaymentCharge charge) {
+        return Map.of(
+                "chargeId", string(charge.chargeId()),
+                "intentKey", string(charge.intentKey()),
+                "amountMinor", AttributeValue.fromN(Long.toString(charge.amountMinor())),
+                "currency", string(charge.currency()),
+                "createdAt", string(charge.createdAt().toString()));
     }
 
     private static AttributeValue string(String value) {

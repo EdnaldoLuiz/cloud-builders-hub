@@ -19,23 +19,29 @@ until ddb list-tables >/dev/null 2>&1; do
     sleep 1
 done
 
-table=PaymentLabCharges
-if result=$(ddb describe-table --table-name "$table" 2>&1); then
-    echo "$table already exists; existing charges preserved."
-else
-    case "$result" in
-        *ResourceNotFoundException*)
-            ddb create-table --table-name "$table" \
-                --attribute-definitions AttributeName=chargeId,AttributeType=S \
-                --key-schema AttributeName=chargeId,KeyType=HASH \
-                --billing-mode PAY_PER_REQUEST >/dev/null
-            echo "Created $table."
-            ;;
-        *)
-            printf '%s\n' "$result" >&2
-            exit 1
-            ;;
-    esac
-fi
-ddb wait table-exists --table-name "$table"
+ensure_table() {
+    table="$1"
+    key="$2"
+    if result=$(ddb describe-table --table-name "$table" 2>&1); then
+        echo "$table already exists; records preserved."
+    else
+        case "$result" in
+            *ResourceNotFoundException*)
+                ddb create-table --table-name "$table" \
+                    --attribute-definitions "AttributeName=$key,AttributeType=S" \
+                    --key-schema "AttributeName=$key,KeyType=HASH" \
+                    --billing-mode PAY_PER_REQUEST >/dev/null
+                echo "Created $table."
+                ;;
+            *)
+                printf '%s\n' "$result" >&2
+                return 1
+                ;;
+        esac
+    fi
+    ddb wait table-exists --table-name "$table"
+}
+
+ensure_table PaymentLabCharges chargeId
+ensure_table PaymentLabIntents intentKey
 echo "Local database ready."
