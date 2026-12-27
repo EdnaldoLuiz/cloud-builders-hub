@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Controlled, local-only payment experiments. Requires built JARs, Python 3 and AWS CLI v2."""
+"""Controlled payment experiments; managed AWS is explicit opt-in. Requires built JARs, Python 3 and AWS CLI v2."""
 import argparse
 import concurrent.futures
 import csv
@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 import uuid
+from managed import ManagedSession, MANAGED_STRATEGIES, ENDPOINT as MANAGED_ENDPOINT
 
 ROOT = Path(__file__).resolve().parents[1]
 API_JAR = ROOT / "payment-api/target/payment-api-0.0.1-SNAPSHOT.jar"
@@ -21,6 +22,7 @@ PROVIDER_JAR = ROOT / "payment-provider/target/payment-provider-0.0.1-SNAPSHOT.j
 API_PORT, PROVIDER_PORT = 8081, 8082
 AMOUNT = 4990
 DDB_ENDPOINT = "http://127.0.0.1:8001"
+MANAGED = None
 STRATEGIES = {
     "naive": ["E01", "E02", "E03"],
     "check-then-act": ["E01", "E02", "E03"],
@@ -74,6 +76,8 @@ def pay(key, amount=AMOUNT, fault=None, timeout=12):
 
 
 def ddb(*args):
+    if MANAGED:
+        return MANAGED.ddb(*args)
     # Ignore ambient AWS profiles and credentials. Never use a managed endpoint.
     env = os.environ.copy()
     for name in ["AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_SESSION_TOKEN",
@@ -87,8 +91,12 @@ def ddb(*args):
     return json.loads(result.stdout)
 
 
+def table_name(logical):
+    return MANAGED.table(logical) if MANAGED else logical
+
+
 def rows(table, field, key):
-    data = ddb("scan", "--table-name", table, "--consistent-read",
+    data = ddb("scan", "--table-name", table_name(table), "--consistent-read",
                "--filter-expression", "#key = :key",
                "--expression-attribute-names", json.dumps({"#key": field}),
                "--expression-attribute-values", json.dumps({":key": {"S": key}}))
@@ -97,7 +105,7 @@ def rows(table, field, key):
 
 
 def intent(key):
-    data = ddb("get-item", "--table-name", "PaymentLabExternalIntents", "--consistent-read",
+    data = ddb("get-item", "--table-name", table_name("PaymentLabExternalIntents"), "--consistent-read",
                "--key", json.dumps({"intentKey": {"S": key}}))
     return {name: value.get("S") for name, value in data.get("Item", {}).items()}
 
@@ -119,13 +127,16 @@ def start(jar, port, path, log, strategy=None):
     while is_listening(port) and time.monotonic() < deadline:
         time.sleep(.1)
     require(not is_listening(port), f"Port {port} is occupied; refusing to use or stop an unknown process")
-    env = os.environ.copy()
+    env = MANAGED.env.copy() if MANAGED else os.environ.copy()
     env["LAB_FAULTS_ENABLED"] = "true"
     env["SPRING_PROFILES_ACTIVE"] = "local"
     if strategy:
         env["LAB_PAYMENT_STRATEGY"] = strategy
+    java_args = MANAGED.java_args(port) if MANAGED else []
+    if MANAGED and strategy:
+        java_args.append("--lab.payment.strategy=" + strategy)
     with log.open("a") as handle:
-        process = subprocess.Popen(["java", "-jar", str(jar)], cwd=ROOT, env=env,
+        process = subprocess.Popen(["java", "-jar", str(jar), *java_args], cwd=ROOT, env=env,
                                    stdout=handle, stderr=subprocess.STDOUT)
     try:
         until = time.monotonic() + 40
@@ -287,29 +298,51 @@ def save(out, meta, results):
 
 
 def main():
+    global MANAGED, STRATEGIES
     parser = argparse.ArgumentParser()
     parser.add_argument("--repetitions", type=int, default=3, choices=range(1, 11))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--provider-log", type=Path,
                         help="Reuse the CI-owned provider JVM with its log; otherwise start a dedicated child.")
+    parser.add_argument("--managed-profile", help="Explicit AWS CLI role profile (us-east-1 only)")
+    parser.add_argument("--expected-account", help="Expected 12-digit AWS account")
+    parser.add_argument("--confirm-managed", action="store_true",
+                        help="Authorize creation and deletion of four billable disposable tables")
     args = parser.parse_args()
+    managed_requested = bool(args.managed_profile or args.expected_account or args.confirm_managed)
+    if managed_requested and not (args.managed_profile and args.expected_account and args.confirm_managed):
+        parser.error("Managed mode requires profile, expected account and explicit confirmation")
+    if managed_requested and args.provider_log:
+        parser.error("Managed mode may not reuse any existing provider process")
+    if managed_requested and args.repetitions > 3:
+        parser.error("Managed mode caps repetitions at three per selected combination")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     api_log = out / "payment-api.log"
     provider_log = args.provider_log.resolve() if args.provider_log else out / "provider.log"
     require(shutil.which("aws"), "AWS CLI v2 required")
+    require(API_JAR.is_file() and (PROVIDER_JAR.is_file() or args.provider_log), "Build both executable JARs first")
+    if managed_requested:
+        require(not is_listening(API_PORT) and not is_listening(PROVIDER_PORT), "Managed run requires both ports free")
+        MANAGED = ManagedSession(args.managed_profile, args.expected_account, out)
+        STRATEGIES = MANAGED_STRATEGIES
     meta = {"started_at_utc": now(), "tested_commit": command("git", "rev-parse", "HEAD", cwd=ROOT).stdout.strip(),
             "github_run_id": os.environ.get("GITHUB_RUN_ID"),
             "java": command("java", "-version").stderr.strip(),
             "aws_cli": command("aws", "--version").stdout.strip(),
-            "python": sys.version, "dynamodb": "DynamoDB Local 3.3.1",
-            "endpoint": DDB_ENDPOINT, "repetitions": args.repetitions}
+            "python": sys.version, "dynamodb": "Amazon DynamoDB (managed)" if MANAGED else "DynamoDB Local 3.3.1",
+            "endpoint": MANAGED_ENDPOINT if MANAGED else DDB_ENDPOINT, "repetitions": args.repetitions}
     results = []
     api = provider = None
     try:
-        tables = set(ddb("list-tables")["TableNames"])
-        require({"PaymentLabCharges", "PaymentLabIntents", "PaymentLabExternalIntents",
-                 "PaymentLabProviderCharges"} <= tables, "Initialize lab tables first")
+        if MANAGED:
+            MANAGED.manifest()
+            MANAGED.authenticate()
+            MANAGED.create()
+        else:
+            tables = set(ddb("list-tables")["TableNames"])
+            require({"PaymentLabCharges", "PaymentLabIntents", "PaymentLabExternalIntents",
+                     "PaymentLabProviderCharges"} <= tables, "Initialize lab tables first")
         if args.provider_log:
             require(provider_log.is_file(), "CI provider log is missing")
             require(request(PROVIDER_PORT, "GET", "/internal/health")["status"] == 200,
@@ -330,12 +363,16 @@ def main():
             stop(api)
             api = None
     finally:
-        stop(api)
-        stop(provider)
-        if args.provider_log and provider_log.is_file():
-            shutil.copyfile(provider_log, out / "provider.log")
-        meta["completed_at_utc"] = now()
-        save(out, meta, results)
+        try:
+            stop(api)
+            stop(provider)
+            if args.provider_log and provider_log.is_file():
+                shutil.copyfile(provider_log, out / "provider.log")
+            meta["completed_at_utc"] = now()
+            save(out, meta, results)
+        finally:
+            if MANAGED:
+                MANAGED.cleanup()
     print((out / "summary.csv").read_text(), flush=True)
     print(f"Verified {len(results)} controlled cases; all matched expected outcomes.", flush=True)
 

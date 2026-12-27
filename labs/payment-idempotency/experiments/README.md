@@ -16,3 +16,7 @@ docker compose down -v
 The runner launches only dedicated child JVMs bound to loopback. E03 arms a two-caller barrier after both protected strategies observe a missing key. E08 deliberately pauses only the lab API after provider confirmation, kills that exact child process, verifies durable PENDING intent and one provider effect, restarts with the same strategy, and retries with the original key. No managed AWS resources or real money are involved. Fault injection is enabled only on the child processes. Never expose them publicly.
 
 The output contains environment metadata, raw HTTP responses, independent ledger rows, provider call counts, restart evidence, a CSV summary, and logs. E02/E07 use actual response deadlines rather than a synthetic status alone. The runner exits nonzero if any observation differs from its predefined hypothesis, preserving partial evidence. GitHub Actions uploads the complete run directory as an artifact.
+
+## Recorded evidence and managed cross-check
+
+[Verified local aggregate](evidence/local-2026-12-27/README.md). The local mode remains the default, including CI. For the smaller, explicitly authorized managed DynamoDB matrix, see [managed AWS instructions](managed-aws.md).
