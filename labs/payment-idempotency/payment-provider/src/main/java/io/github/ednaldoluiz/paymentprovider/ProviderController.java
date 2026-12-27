@@ -40,6 +40,8 @@ class ProviderController {
                 !("before-provider-charge".equals(fault) || "after-provider-charge".equals(fault)))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported lab fault");
         }
+        System.out.println("PAYMENT_LAB_PROVIDER_CALL " + request.operationId());
+        System.out.flush();
         if ("before-provider-charge".equals(fault)) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Injected pre-charge failure");
         }
