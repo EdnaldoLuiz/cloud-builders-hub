@@ -7,3 +7,4 @@ Hands-on exercises and technical experiments for learning cloud engineering.
 - [Black Friday concurrency](black-friday-concurrency/)
 - [Retry amplification](retry-amplification/)
 - [Transactional outbox](transactional-outbox/)
+- [Payment idempotency](payment-idempotency/)
