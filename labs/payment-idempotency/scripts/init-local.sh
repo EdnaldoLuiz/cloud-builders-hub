@@ -44,4 +44,6 @@ ensure_table() {
 
 ensure_table PaymentLabCharges chargeId
 ensure_table PaymentLabIntents intentKey
+ensure_table PaymentLabExternalIntents intentKey
+ensure_table PaymentLabProviderCharges chargeId
 echo "Local database ready."
