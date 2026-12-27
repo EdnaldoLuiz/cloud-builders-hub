@@ -1,6 +1,6 @@
 # Payment Idempotency Lab
 
-Status: In progress — local strategies S01–S03 implemented. Distributed strategies, response-loss fault injection, formal experiments and managed-AWS validation remain pending.
+Status: In progress — all five strategies and controlled integration checks implemented. Formal experiment runs, actual process-crash recovery and managed-AWS validation remain pending.
 
 ## Problem and learning objective
 
@@ -100,7 +100,36 @@ for attempt in 1 2; do
 done
 ```
 
-Expected: two 201 responses and two distinct charge IDs. The automated integration test independently reads both DynamoDB records and counts the charges for the key after both requests complete, demonstrating the baseline violation rather than relying on HTTP status alone. An additional test checks that an invalid amount is rejected without creating a charge. Restart with `LAB_PAYMENT_STRATEGY=check-then-act` or `LAB_PAYMENT_STRATEGY=atomic` and generate a fresh key to compare sequential replay. The integration tests synchronize both concurrent requests immediately after the initial intent lookup using a test-only barrier. They check that S02 creates two records under the induced race while S03 creates one. They also check incompatible payloads and independent equal-valued intents under S03. These are smoke/integration checks, not formal E01–E08 measurements. The controlled loss of an HTTP response after commit (E02) will be implemented and measured separately.
+Expected: two 201 responses and two distinct charge IDs. The automated integration test independently reads both DynamoDB records and counts the charges for the key after both requests complete, demonstrating the baseline violation rather than relying on HTTP status alone. An additional test checks that an invalid amount is rejected without creating a charge. Restart with `LAB_PAYMENT_STRATEGY=check-then-act` or `LAB_PAYMENT_STRATEGY=atomic` and generate a fresh key to compare sequential replay. The integration tests synchronize both concurrent requests immediately after the initial intent lookup using a test-only barrier. They check that S02 creates two records under the induced race while S03 creates one. They also check incompatible payloads and independent equal-valued intents under S03. These are smoke/integration checks, not formal E01–E08 measurements. E02 is also exercised by a real client-side timeout after the local commit; formal measurements remain pending.
+
+## Distributed strategies S04–S05
+
+The independent Spring Boot provider has its own simulated effect table `PaymentLabProviderCharges`, keyed by chargeId. Its loopback HTTP port is 8082. The API uses a separate `PaymentLabExternalIntents` table to durably claim a key before an HTTP request; its immutable provider key, fingerprint, mode and PENDING/SUCCEEDED state are saved independently from the provider. The local confirmation and receipt are written atomically after receiving a provider response. No transaction spans HTTP.
+
+Both strategies use the same workflow. In S04 (`external-unprotected`), the API does not send a provider idempotency key. The provider creates a new random charge ID each time. In S05 (`external-protected`), the API sends the persisted provider key; the provider conditionally inserts its charge with a primary key derived from that key, replaying the stored charge after comparing the payload. An unresolved outcome remains PENDING. A matching retry uses the same provider key. S04 is intentionally unsafe; retrying can duplicate effects.
+
+Start the database as documented, then in separate terminals, from the lab root:
+
+```bash
+cd payment-provider
+LAB_FAULTS_ENABLED=true ./mvnw spring-boot:run
+```
+
+```bash
+cd payment-api
+LAB_PAYMENT_STRATEGY=external-unprotected LAB_FAULTS_ENABLED=true ./mvnw spring-boot:run
+```
+
+Use a fresh key for each experiment and select `external-protected` for the S05 comparison. The test-only header `X-Lab-Fault` is disabled by default and intended only for loopback lab processes:
+
+| Fault | Behavior |
+| --- | --- |
+| before-provider-charge | Provider returns a 503 before the effect. |
+| after-provider-charge | Provider persists the charge then delays its response beyond the API's two-second timeout. |
+| before-local-confirmation | API has received a provider receipt but injects a 503 before persisting the local confirmation. This simulates the interruption boundary, not an actual JVM crash. |
+| after-local-commit | API delays response after a successful strategy result so a client configured with a shorter timeout loses its response. |
+
+Send the fault on the first request only, then retry with the same key and payload and without the fault header. GitHub Actions starts the provider as a separate JVM; the API integration tests inspect both ledgers using consistent reads. E06–E07 and the E08 interruption boundary compare S04 and S05. To execute distributed integration tests manually with the provider running, set both `RUN_DYNAMODB_LOCAL_TESTS=true` and `RUN_DISTRIBUTED_TESTS=true` before `./mvnw clean verify` in payment-api. Process-crash/restart and formal experiment reports are pending.
 
 ## Results, costs and cleanup
 

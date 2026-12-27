@@ -28,10 +28,34 @@ jobs:
         run: |
           docker compose up -d dynamodb-local
           docker compose run --rm -T --no-deps aws-cli
+      - name: Build simulated provider
+        working-directory: labs/payment-idempotency/payment-provider
+        run: ./mvnw --batch-mode --no-transfer-progress clean verify
+      - name: Start independent provider JVM
+        working-directory: labs/payment-idempotency/payment-provider
+        env:
+          LAB_FAULTS_ENABLED: 'true'
+        run: |
+          java -jar target/payment-provider-0.0.1-SNAPSHOT.jar > "$RUNNER_TEMP/payment-provider.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/payment-provider.pid"
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:8082/internal/health; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/payment-provider.log"
+          exit 1
       - name: Build and run integration tests
         env:
           RUN_DYNAMODB_LOCAL_TESTS: 'true'
+          RUN_DISTRIBUTED_TESTS: 'true'
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
+      - name: Stop provider JVM
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/payment-provider.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/payment-provider.pid")" || true
+            cat "$RUNNER_TEMP/payment-provider.log"
+          fi
       - name: Stop local containers
         if: always()
         working-directory: labs/payment-idempotency
