@@ -1,6 +1,6 @@
 # One Click. Two Charges. What Went Wrong?
 
-A payment timed out. The client sent the same request again. We tested five strategies across 51 controlled cases with DynamoDB Local to find out what really happened.
+A payment request timed out. The client sent the same request again. We tested five strategies across 51 controlled cases with DynamoDB Local to find out what really happened.
 
 ---
 
@@ -65,16 +65,7 @@ The next implementation reads the intent first. If it already exists, the API re
 
 This works for sequential retries. But what if two requests arrive concurrently?
 
-```text
-Request A: look up key → missing
-Request B: look up key → missing
-Request A: create charge A
-Request B: create charge B
-Request A: save intent
-Request B: save intent
-```
-
-Both callers made a valid observation at the time of their read. Neither read prevented the other caller from proceeding.
+Both callers can read the missing key before either has written it. Neither read prevented the other caller from proceeding.
 
 I even enabled strongly consistent reads in the lookup. According to the [DynamoDB read consistency documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html), read-committed isolation does not stop an item from changing immediately after it has been read.
 
@@ -98,6 +89,10 @@ TRANSACTION:
 The transaction either creates both records or creates neither. The conditional intent write determines which concurrent caller wins. The other caller resolves the recorded intent and returns the original charge when the payload matches.
 
 DynamoDB [supports atomic writes across tables in the same account and Region](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html). The application keeps its own persisted business identity; it does not rely solely on the DynamoDB transaction request token, which has a [limited idempotency window](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html).
+
+![Figure 1. Two concurrent callers see the same missing key. Check-then-act creates two effective charges; the atomic transaction allows one charge and replays the receipt for the other caller.](figures/local-race.png)
+
+*Figure 1 — Illustrative concurrent interleaving. The observed effective-charge counts were two and one, respectively, in all three E03 repetitions of S02 and S03.*
 
 Here is what the experiments showed.
 
@@ -191,6 +186,10 @@ If the API loses the response or restarts before persisting the receipt, it can 
 ## 4. What actually happened?
 
 I compared the two external strategies with three fault scenarios.
+
+![Figure 2. After a provider charge with no local confirmation, a retry without provider idempotency creates a second charge; a retry with the persisted provider key returns the first charge. Both strategies end with one API confirmation.](figures/external-recovery.png)
+
+*Figure 2 — The E07/E08 recovery boundary and final ledger counts, reproduced in all three repetitions per strategy and scenario.*
 
 | Injected failure | S04: API confirmations / provider charges | S05: API confirmations / provider charges |
 | --- | ---: | ---: |
