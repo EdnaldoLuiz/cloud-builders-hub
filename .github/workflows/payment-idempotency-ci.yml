@@ -23,5 +23,16 @@ jobs:
         with:
           distribution: corretto
           java-version: '25'
-      - name: Build and test
+      - name: Start and initialize DynamoDB Local
+        working-directory: labs/payment-idempotency
+        run: |
+          docker compose up -d dynamodb-local
+          docker compose run --rm -T --no-deps aws-cli
+      - name: Build and run integration tests
+        env:
+          RUN_DYNAMODB_LOCAL_TESTS: 'true'
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
+      - name: Stop local containers
+        if: always()
+        working-directory: labs/payment-idempotency
+        run: docker compose down -v
