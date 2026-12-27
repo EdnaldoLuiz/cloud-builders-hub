@@ -41,7 +41,7 @@ Content-Type: application/json
 {"amountMinor":4990,"currency":"USD"}
 ```
 
-The client generates the key for a new payment intent and keeps it unchanged when retrying that intent. The API stores a canonical fingerprint of the currency and amount to detect incompatible reuse. It does not use the amount itself as the identity.
+The client generates the key for a new payment intent and keeps it unchanged when retrying that intent. The identity-aware implementations store a canonical fingerprint of the currency and amount to detect incompatible reuse. It does not use the amount itself as the identity.
 
 This distinction is also discussed in [Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) in the Amazon Builders' Library.
 
@@ -65,7 +65,7 @@ The next implementation reads the intent first. If it already exists, the API re
 
 This works for sequential retries. But what if two requests arrive concurrently?
 
-Both callers can read the missing key before either has written it. Neither read prevented the other caller from proceeding.
+Both callers can read the missing key before either has written it. Neither read prevents the other caller from proceeding.
 
 I even enabled strongly consistent reads in the lookup. According to the [DynamoDB read consistency documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html), read-committed isolation does not stop an item from changing immediately after it has been read.
 
@@ -108,7 +108,7 @@ Here is what the experiments showed.
 
 The last row is important. Two charges are correct when there are two distinct payment intents. Idempotency is not a general rule that all equal-looking requests must be merged into one.
 
-At this point, the local transaction looks like a complete solution. For this particular architecture, the tests support that conclusion.
+For the local charge model, the atomic strategy preserved the invariants in every case we tested.
 
 But what happens when the effect belongs to another service?
 
@@ -123,7 +123,7 @@ Client ──HTTP──> Payment API ──HTTP──> Payment provider
                 Local records          Provider ledger
 ```
 
-Both applications run as separate JVMs, with separate tables in the same DynamoDB Local instance. Their records are deliberately independent: the API cannot include the provider's HTTP operation in its local database transaction.
+Both applications run in separate Java Virtual Machines (JVMs), with separate tables in the same DynamoDB Local instance. Their records are deliberately independent: the API cannot include the provider's HTTP operation in its local database transaction.
 
 The provider's ledger is now the authoritative source of effective charges. The API's local records represent the application's knowledge of those charges.
 
@@ -158,7 +158,7 @@ The unprotected provider created another charge.
 
 The final implementation persists a separate, stable provider key together with the pending intent **before** making the first remote call.
 
-Every retry of the intent uses that same provider key, including retries after a process restart.
+Whenever the intent is still pending and a remote retry is needed, the API uses that same provider key, including after a process restart.
 
 The provider derives its charge identifier from the supplied key and uses a conditional DynamoDB write. If that charge already exists, it validates the original payload and returns the existing receipt rather than inserting another charge.
 
@@ -201,7 +201,9 @@ I compared the two external strategies with three fault scenarios.
 
 Both strategies made two HTTP calls to the provider in every case. The difference was the number of effective charges, not the number of network attempts.
 
-The failure before the charge was safe even without provider idempotency because the first attempt created no effect. The two failures after the charge were different: the client could not distinguish them merely by looking at an API error or a pending local state.
+Notice another detail: in both the pre-charge failure (E06) and the post-charge timeout (E07), the API returned HTTP 503 on the first attempt and HTTP 201 on the retry. Yet the unprotected provider produced one charge in the first scenario and two in the second. In E08, the first request ended without an HTTP response because the API process was killed; the retry returned HTTP 201.
+
+The same outward error can hide different committed effects. The API status alone does not tell us whether it is safe to repeat an unprotected provider operation.
 
 That is the most revealing result of this investigation.
 
@@ -222,7 +224,7 @@ Rather than just count successful HTTP responses, the runner independently read 
 
 All 51 cases matched the hypotheses. That includes the intentionally incorrect behavior we expected to reproduce.
 
-The [verified summary and reproduction links](https://github.com/EdnaldoLuiz/cloud-builders-hub/tree/main/labs/payment-idempotency/experiments/evidence/local-2026-12-27) are available in the repository, together with the [original GitHub Actions run and evidence artifact](https://github.com/EdnaldoLuiz/cloud-builders-hub/actions/runs/52171162344).
+The [verified summary and reproduction links](https://github.com/EdnaldoLuiz/cloud-builders-hub/tree/1bd5a2a9477b4fada7a6b4dd920be0d422fc779c/labs/payment-idempotency/experiments/evidence/local-2026-12-27) are available in the repository, together with the [original GitHub Actions run and evidence artifact](https://github.com/EdnaldoLuiz/cloud-builders-hub/actions/runs/52171162344).
 
 ### What this does not prove
 
@@ -232,7 +234,7 @@ DynamoDB Local is a development and testing tool, and the [AWS documentation des
 
 The simulated provider also has a specific contract: it retains the key, checks payload compatibility, and atomically records the effect. A real provider may have different retention periods, scopes, and recovery APIs. Losing or expiring the identity, reusing it incorrectly, or calling a provider without such guarantees changes the problem.
 
-The lab has one identity scope, no expiration policy, no real payment processing, and no autonomous reconciliation worker. A production implementation would need to address those limitations. It does not promise universal exactly-once delivery, or successful recovery if the provider never becomes available.
+The lab has one identity scope, no expiration policy, no real payment processing, and no autonomous reconciliation worker. In production, the key should be scoped to the caller and operation, with documented retention and payload rules. If a provider cannot deduplicate a retry, an ambiguous outcome requires reconciliation using its supported status or lookup mechanisms rather than blindly charging again. The lab does not promise universal exactly-once delivery or successful recovery if the provider never becomes available.
 
 ## 6. The takeaway
 
