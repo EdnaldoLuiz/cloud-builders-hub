@@ -1,6 +1,6 @@
 # Article 002 — Payment Idempotency
 
-Status: illustrated editorial draft; not submitted or published. Local experimental evidence is verified; the optional managed DynamoDB cross-check has not been executed.
+Status: reviewed local-evidence publication candidate; not submitted or published. Local experimental evidence is verified; the optional managed DynamoDB cross-check has not been executed.
 
 Working title: *One Click. Two Charges. What Went Wrong?*
 
@@ -12,7 +12,8 @@ Understand why a missing response is not a failed operation, why checking for an
 
 ## Materials
 
-- [English article draft](article.md)
+- [Reviewed English article](article.md)
+- [Publication handoff and evidence audit](publication.md)
 - [Cover illustration](figures/cover.webp) — fictional checkout, not an application screenshot
 - [Figure 1 — Local concurrency](figures/local-race.png)
 - [Figure 2 — External recovery](figures/external-recovery.png)
@@ -37,12 +38,14 @@ Use the cover as the publication header image, not as evidence of a working chec
 
 ## Before publishing
 
-- [ ] Review English draft with author, title and subtitle.
+- [x] Technical/editorial pass against the original CI evidence.
+- [ ] Final author review of English text, title and subtitle.
 - [ ] Decide whether to wait for managed DynamoDB evidence.
 - [x] Generate and inspect original article illustrations and cover.
 - [ ] Author approval of cover and figures; upload them individually to Builder Center if needed.
 - [ ] Check all links and edit Markdown as needed for AWS Builder Center; do not assume platform support for code blocks or diagram rendering.
-- [ ] Review final statements, limits and evidence before submission.
+- [x] Check experimental claims, limitations and counts against the local evidence.
+- [ ] If the managed cross-check is executed, verify its results and cleanup before changing any claims.
 - [ ] Record publication URL and date after author publishes.
 
 The draft is not an official AWS statement. Do not include private program information or unpublished account details.
