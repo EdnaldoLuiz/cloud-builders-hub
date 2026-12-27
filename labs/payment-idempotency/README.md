@@ -1,6 +1,6 @@
 # Payment Idempotency Lab
 
-Status: In progress — all five strategies and controlled integration checks implemented. Formal experiment runs, actual process-crash recovery and managed-AWS validation remain pending.
+Status: In progress — all five strategies and controlled integration checks implemented. Formal experiment runner and actual process-crash recovery scenario implemented; recorded formal results and managed-AWS validation remain pending.
 
 ## Problem and learning objective
 
@@ -129,7 +129,11 @@ Use a fresh key for each experiment and select `external-protected` for the S05 
 | before-local-confirmation | API has received a provider receipt but injects a 503 before persisting the local confirmation. This simulates the interruption boundary, not an actual JVM crash. |
 | after-local-commit | API delays response after a successful strategy result so a client configured with a shorter timeout loses its response. |
 
-Send the fault on the first request only, then retry with the same key and payload and without the fault header. GitHub Actions starts the provider as a separate JVM; the API integration tests inspect both ledgers using consistent reads. E06–E07 and the E08 interruption boundary compare S04 and S05. To execute distributed integration tests manually with the provider running, set both `RUN_DYNAMODB_LOCAL_TESTS=true` and `RUN_DISTRIBUTED_TESTS=true` before `./mvnw clean verify` in payment-api. Process-crash/restart and formal experiment reports are pending.
+Send the fault on the first request only, then retry with the same key and payload and without the fault header. GitHub Actions starts the provider as a separate JVM; the API integration tests inspect both ledgers using consistent reads. E06–E07 and the E08 interruption boundary compare S04 and S05. To execute distributed integration tests manually with the provider running, set both `RUN_DYNAMODB_LOCAL_TESTS=true` and `RUN_DISTRIBUTED_TESTS=true` before `./mvnw clean verify` in payment-api. Actual process-crash/restart and the complete reproducible experiment matrix are exercised by the [formal experiment runner](experiments/README.md). Integration tests still use the injected 503 for the interruption boundary.
+
+## Formal experiment runner
+
+See [experiments/README.md](experiments/README.md) for the 51-case local run, deterministic race and real API process restart. CI uploads the raw evidence and summary as an artifact.
 
 ## Results, costs and cleanup
 

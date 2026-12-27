@@ -28,6 +28,9 @@ class ExternalPaymentStrategy implements PaymentStrategy {
 
     @Override
     public PaymentCharge pay(String key, PaymentRequest request, LabFault fault) {
+        if (fault == LabFault.RACE_AFTER_LOOKUP) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Race gate is for local strategies");
+        }
         String mode = protectedProvider ? "protected" : "unprotected";
         String fingerprint = PaymentIntentRecord.fingerprint(request);
         ExternalIntent intent = intents.find(key).orElseGet(() -> {
@@ -48,6 +51,18 @@ class ExternalPaymentStrategy implements PaymentStrategy {
 
         // No transaction is held across this HTTP call. The provider key was durably stored first.
         var remote = provider.charge(intent, request, protectedProvider, fault);
+        if (fault == LabFault.PAUSE_BEFORE_LOCAL_CONFIRMATION) {
+            // The external runner owns the API process and kills it at this exact boundary.
+            // Without the runner the pause is bounded, then returns an injected failure.
+            System.out.println("PAYMENT_LAB_PAUSED_BEFORE_CONFIRMATION " + key);
+            System.out.flush();
+            try {
+                Thread.sleep(30000);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Injected pause expired");
+        }
         if (fault == LabFault.BEFORE_LOCAL_CONFIRMATION) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Injected interruption before persisting provider confirmation");

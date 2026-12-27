@@ -7,7 +7,9 @@ enum LabFault {
     NONE(null), BEFORE_PROVIDER_CHARGE("before-provider-charge"),
     AFTER_PROVIDER_CHARGE("after-provider-charge"),
     BEFORE_LOCAL_CONFIRMATION("before-local-confirmation"),
-    AFTER_LOCAL_COMMIT("after-local-commit");
+    AFTER_LOCAL_COMMIT("after-local-commit"),
+    RACE_AFTER_LOOKUP("race-after-lookup"),
+    PAUSE_BEFORE_LOCAL_CONFIRMATION("pause-before-local-confirmation");
 
     final String headerValue;
     LabFault(String headerValue) { this.headerValue = headerValue; }

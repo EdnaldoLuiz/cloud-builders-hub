@@ -13,7 +13,7 @@ permissions:
 jobs:
   payment-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: labs/payment-idempotency/payment-api
@@ -49,6 +49,16 @@ jobs:
           RUN_DYNAMODB_LOCAL_TESTS: 'true'
           RUN_DISTRIBUTED_TESTS: 'true'
         run: ./mvnw --batch-mode --no-transfer-progress clean verify
+      - name: Run controlled formal experiments
+        working-directory: labs/payment-idempotency
+        run: python3 experiments/run.py --repetitions 3 --output experiments/out/ci --provider-log "$RUNNER_TEMP/payment-provider.log"
+      - name: Upload experiment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-idempotency-local-evidence
+          path: labs/payment-idempotency/experiments/out/ci/
+          if-no-files-found: warn
       - name: Stop provider JVM
         if: always()
         run: |
