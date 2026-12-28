@@ -1,6 +1,6 @@
 # One Click. Two Charges. What Went Wrong?
 
-A payment request timed out. The client sent the same request again. We tested five strategies across 51 controlled cases with DynamoDB Local to find out what really happened.
+A payment request timed out. The client sent the same request again. We tested five strategies across 69 controlled cases using DynamoDB Local and Amazon DynamoDB to find out what really happened.
 
 ---
 
@@ -14,7 +14,7 @@ How could that happen if the application already had an idempotency key and ulti
 
 That is the question behind the second experiment in *Beyond the Happy Path*.
 
-The story is fictional. The results below come from an experimental application I built using Java, Spring Boot, and DynamoDB Local. No real payments were processed.
+The story is fictional. The results below come from an experimental application I built using Java, Spring Boot, DynamoDB Local, and Amazon DynamoDB. No real payments were processed.
 
 ## 1. What should happen when a payment is retried?
 
@@ -211,7 +211,7 @@ That is the most revealing result of this investigation.
 
 ## 5. How the experiment was measured
 
-The lab used Spring Boot 4.0.10, Java 25, DynamoDB Local 3.3.1, and a Python experiment runner on GitHub Actions.
+The lab used Spring Boot 4.0.10, Java 25, and a Python experiment runner. I first ran the complete matrix on GitHub Actions with DynamoDB Local 3.3.1.
 
 Across the five strategies, eight scenarios formed 17 applicable combinations. Each combination was run three times with fresh intent keys:
 
@@ -226,11 +226,25 @@ All 51 cases matched the hypotheses. That includes the intentionally incorrect b
 
 The [verified summary and reproduction links](https://github.com/EdnaldoLuiz/cloud-builders-hub/tree/1bd5a2a9477b4fada7a6b4dd920be0d422fc779c/labs/payment-idempotency/experiments/evidence/local-2026-12-27) are available in the repository, together with the [original GitHub Actions run and evidence artifact](https://github.com/EdnaldoLuiz/cloud-builders-hub/actions/runs/52171162344).
 
+### Cross-checking on Amazon DynamoDB
+
+I then switched the database to managed Amazon DynamoDB in `us-east-1` and repeated three decisive scenarios: E03 (concurrency, S02/S03), E07 (provider timeout, S04/S05), and E08 (API crash, S04/S05). The API and simulated provider still ran as two independent local JVMs; I did not deploy them to EC2.
+
+The results were identical to the corresponding local cases: two effective charges with the unsafe strategy, one with the protected strategy, in all three repetitions of each comparison. Both external strategies again ended with one local confirmation.
+
+| Environment | Controlled cases | Payment API attempts | Provider calls | Duplicate-effect cases |
+| --- | ---: | ---: | ---: | ---: |
+| DynamoDB Local | 51 | 102 | 36 | 18 |
+| Amazon DynamoDB (selected scenarios) | 18 | 36 | 24 | 9 |
+| **Total** | **69** | **138** | **60** | **27** |
+
+All 69 cases matched the predefined hypotheses, including 12 actual API process kills and restarts. The four temporary on-demand tables were removed after the managed run. Its [recorded results and deletion manifest](https://github.com/EdnaldoLuiz/cloud-builders-hub/tree/main/labs/payment-idempotency/experiments/evidence/aws-2026-12-28) are available in the repository.
+
 ### What this does not prove
 
 These are controlled functional experiments, not a load test or an estimate of the probability of a duplicate charge in production.
 
-DynamoDB Local is a development and testing tool, and the [AWS documentation describes differences from the managed service](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.UsageNotes.html), including transaction conflict behavior. The results presented here were measured locally, not in managed AWS infrastructure.
+DynamoDB Local is a development and testing tool, and the [AWS documentation describes differences from the managed service](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.UsageNotes.html), including transaction conflict behavior. The managed cross-check corroborates the selected outcomes, but it is not a repetition of the full matrix or a test of production-scale contention.
 
 The simulated provider also has a specific contract: it retains the key, checks payload compatibility, and atomically records the effect. A real provider may have different retention periods, scopes, and recovery APIs. Losing or expiring the identity, reusing it incorrectly, or calling a provider without such guarantees changes the problem.
 

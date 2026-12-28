@@ -21,4 +21,4 @@ Each cell was observed in all three repetitions. For S04/S05, the count is the p
 
 In this deliberately selected matrix, 18 cases produced one duplicate charge each: nine S01 cases, three S02 race cases, six S04 post-effect timeout/crash cases. There is no statistical claim about production duplication probabilities or latency, no real money, and no managed AWS data in this run. The strongest result is the mismatch between one local receipt and two provider effects under S04.
 
-Managed DynamoDB cross-check: not executed yet.
+Managed DynamoDB cross-check: [18 additional cases verified separately](../aws-2026-12-28/README.md).

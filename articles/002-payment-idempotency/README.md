@@ -1,6 +1,6 @@
 # Article 002 — Payment Idempotency
 
-Status: reviewed local-evidence publication candidate; not submitted or published. Local experimental evidence is verified; the optional managed DynamoDB cross-check has not been executed.
+Status: reviewed publication candidate; not submitted or published. The 51-case local matrix and 18-case managed DynamoDB cross-check are recorded.
 
 Working title: *One Click. Two Charges. What Went Wrong?*
 
@@ -20,7 +20,8 @@ Understand why a missing response is not a failed operation, why checking for an
 - [Lab](../../labs/payment-idempotency/README.md)
 - [Verified local evidence](../../labs/payment-idempotency/experiments/evidence/local-2026-12-27/README.md)
 - [Formal runner](../../labs/payment-idempotency/experiments/README.md)
-- [Optional managed DynamoDB cross-check](../../labs/payment-idempotency/experiments/managed-aws.md)
+- [Managed DynamoDB cross-check instructions](../../labs/payment-idempotency/experiments/managed-aws.md)
+- [Managed DynamoDB evidence and deletion manifest](../../labs/payment-idempotency/experiments/evidence/aws-2026-12-28/README.md)
 
 ## Editorial decisions
 
@@ -29,7 +30,7 @@ Understand why a missing response is not a failed operation, why checking for an
 - Prefer two compact diagrams: the local check-then-act race and the external timeout/retry comparison. The original diagrams are placed in the draft at their corresponding evidence; both are schematic explanations, not screenshots or raw traces.
 - Distinguish intentional unsafe observations from failed experiment assertions. Do not add the post-change regression run to the primary experiment count; it is a repeat of the same matrix.
 - No raw evidence is reconstructed: the versioned CSV is the aggregate from the actual CI log, and the original artifact contains raw JSON while retained.
-- If the optional managed test is executed, add a short, separately labeled results paragraph/table with the actual counts and link. Do not state that it happened until evidence and teardown are verified. The local-only draft is coherent and can be reviewed now.
+- The managed run is a separately labeled 18-case cross-check on Amazon DynamoDB, not a multi-host deployment. The 69-case total includes only the original 51 local cases and these 18 managed cases.
 - Do not imply a full production payment system, real provider, multi-host deployment, universal exactly-once delivery, or production failure rate.
 
 ## Visual assets
@@ -40,12 +41,12 @@ Use the cover as the publication header image, not as evidence of a working chec
 
 - [x] Technical/editorial pass against the original CI evidence.
 - [ ] Final author review of English text, title and subtitle.
-- [ ] Decide whether to wait for managed DynamoDB evidence.
+- [x] Complete the selected managed DynamoDB cross-check.
 - [x] Generate and inspect original article illustrations and cover.
 - [ ] Author approval of cover and figures; upload them individually to Builder Center if needed.
 - [ ] Check all links and edit Markdown as needed for AWS Builder Center; do not assume platform support for code blocks or diagram rendering.
 - [x] Check experimental claims, limitations and counts against the local evidence.
-- [ ] If the managed cross-check is executed, verify its results and cleanup before changing any claims.
+- [x] Verify the managed aggregate and the four-table deletion manifest before changing claims.
 - [ ] Record publication URL and date after author publishes.
 
 The draft is not an official AWS statement. Do not include private program information or unpublished account details.

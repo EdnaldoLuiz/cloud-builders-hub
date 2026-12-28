@@ -1,6 +1,6 @@
 # Payment Idempotency Lab
 
-Status: Five strategies implemented; 51 controlled local cases verified and recorded. Managed DynamoDB cross-check is prepared but not executed.
+Status: Five strategies implemented; 51 controlled local cases and 18 managed DynamoDB cross-check cases verified and recorded.
 
 ## Problem and learning objective
 
@@ -137,7 +137,7 @@ See [experiments/README.md](experiments/README.md) for the 51-case local run, de
 
 ## Results, costs and cleanup
 
-[Local results: 51/51 cases matched the hypotheses on December 27, 2026](experiments/evidence/local-2026-12-27/README.md). GitHub Actions runs the context smoke test and local HTTP/DynamoDB integration tests on Java 25 using the dedicated Compose service. No real payment data, real AWS credentials or managed AWS resources are involved. For local cleanup, stop the API and run `docker compose down -v` from the lab root. DynamoDB Local runs in memory; stopping the database discards the lab data. A separate [managed DynamoDB cross-check](experiments/managed-aws.md) covers E03, E07 and E08 in 18 cases with disposable tables, explicit account verification and cleanup. No managed run has yet been recorded. Production authentication and tenant isolation are outside the experiment; the final strategy will not claim universal exactly-once delivery.
+[Local results: 51/51 cases matched the hypotheses on December 27, 2026](experiments/evidence/local-2026-12-27/README.md). GitHub Actions runs the context smoke test and local HTTP/DynamoDB integration tests on Java 25 using the dedicated Compose service. No real payment data, real AWS credentials or managed AWS resources are involved. For local cleanup, stop the API and run `docker compose down -v` from the lab root. DynamoDB Local runs in memory; stopping the database discards the lab data. A separate [managed DynamoDB cross-check](experiments/managed-aws.md) covers E03, E07 and E08 in 18 cases with disposable tables, explicit account verification and cleanup. [Managed results: 18/18 matched; all four temporary tables deleted](experiments/evidence/aws-2026-12-28/README.md). The combined primary evidence is 69 cases. The managed run used two separate local JVMs and the managed database in us-east-1, not an EC2 deployment. Production authentication and tenant isolation are outside the experiment; the final strategy will not claim universal exactly-once delivery.
 
 ## References
 

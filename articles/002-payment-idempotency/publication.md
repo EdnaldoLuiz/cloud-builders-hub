@@ -1,11 +1,11 @@
 # Publication handoff — Article 002
 
-Status: ready for author review as a **local-only** article. Managed DynamoDB validation is optional and not yet executed. No publication action has been taken.
+Status: ready for final author review. Includes the verified local matrix and the managed DynamoDB cross-check. No publication action has been taken.
 
 ## Publication metadata
 
 - **Title:** One Click. Two Charges. What Went Wrong?
-- **Subtitle:** A payment request timed out. The client sent the same request again. We tested five strategies across 51 controlled cases with DynamoDB Local to find out what really happened.
+- **Subtitle:** A payment request timed out. The client sent the same request again. We tested five strategies across 69 controlled cases using DynamoDB Local and Amazon DynamoDB to find out what really happened.
 - **Series:** Beyond the Happy Path
 - **Suggested topic tags (confirm availability in the editor):** Amazon DynamoDB, Distributed Systems, Reliability, Backend Development, Idempotency
 - **Cover:** [cover.webp](figures/cover.webp) — original AI-generated fictional editorial illustration.
@@ -32,13 +32,27 @@ Compare the [original successful CI log and artifact](https://github.com/Ednaldo
 | E08 first request, retry status | Transport error without HTTP status, 201 |
 | Original local integration tests | 17/17 |
 
-All 17 CSV rows match the original CI log. Counts are derived from that single primary run; the successful subsequent regression is independent confirmation, not additional cases in the article's headline. Original raw JSON and logs can be retained through the Actions artifact while available; the versioned CSV is the aggregate, not fabricated raw evidence. No managed AWS results have been counted.
+All 17 CSV rows match the original CI log. Counts are derived from that single primary run; the successful subsequent regression is independent confirmation, not additional cases in the article's headline. Original raw JSON and logs can be retained through the Actions artifact while available; the versioned CSV is the aggregate, not fabricated raw evidence. The managed cross-check below is counted separately.
 
-## Decision before submission
+## Managed evidence audit (2026-12-28 UTC)
 
-Two valid publication paths:
+The author supplied the terminal results and manifest for [run aws-20261228T012926Z](../../labs/payment-idempotency/experiments/evidence/aws-2026-12-28/).
 
-1. **Local-only:** publish the reviewed candidate as written, with explicit environment and limitations. No infrastructure changes are needed.
-2. **Managed cross-check:** first execute the [prepared 18-case cross-check](../../labs/payment-idempotency/experiments/managed-aws.md) with an authorized temporary AWS role. Review actual outcomes, account/region and table teardown. Add a separately labeled managed-results paragraph/table and update the subtitle or counts only as supported. If unexpected results occur, investigate and report them honestly.
+| Assertion | Verified |
+| --- | --- |
+| Cases checked | 18/18 |
+| Payment API attempts | 36 |
+| Provider HTTP calls | 24 |
+| Duplicate-effect cases | 9 |
+| Actual API kill/restart cases | 6 |
+| External cases | 12, each with one final API confirmation |
+| AWS region | us-east-1 |
+| Dedicated temporary tables | 4/4 reported deleted; runner waited for absence |
+
+Combined headline: 69 cases, 138 API attempts, 60 provider calls, 27 duplicate-effect cases, 12 real process restarts. The local and managed matrices are explicitly distinguished. All temporary table deletion states were verified in the supplied manifest; the IAM role was provisioned separately.
+
+## Before submission
+
+Review the article, title, images and preview in AWS Builder Center. No more laboratory implementation or cloud experiments are necessary for the stated investigation.
 
 Do not publish on the author's behalf without explicit direction. Once published, record the verified URL and date in [README.md](README.md).
