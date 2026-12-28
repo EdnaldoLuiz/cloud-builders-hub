@@ -1,0 +1,7 @@
+strategy,scenario,repetitions,charges_per_run,duplicate_charges_total,provider_calls_total,matched
+check-then-act,E03,3,2|2|2,3,0,3
+atomic,E03,3,1|1|1,0,0,3
+external-unprotected,E07,3,2|2|2,3,6,3
+external-unprotected,E08,3,2|2|2,3,6,3
+external-protected,E07,3,1|1|1,0,6,3
+external-protected,E08,3,1|1|1,0,6,3

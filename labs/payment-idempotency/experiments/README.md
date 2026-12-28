@@ -19,4 +19,4 @@ The output contains environment metadata, raw HTTP responses, independent ledger
 
 ## Recorded evidence and managed cross-check
 
-[Verified local aggregate](evidence/local-2026-12-27/README.md). The local mode remains the default, including CI. For the smaller, explicitly authorized managed DynamoDB matrix, see [managed AWS instructions](managed-aws.md).
+[Verified local aggregate](evidence/local-2026-12-27/README.md). The local mode remains the default, including CI. For the smaller, explicitly authorized managed DynamoDB matrix, see [managed AWS instructions](managed-aws.md) and the [recorded 18/18 results and teardown manifest](evidence/aws-2026-12-28/README.md).

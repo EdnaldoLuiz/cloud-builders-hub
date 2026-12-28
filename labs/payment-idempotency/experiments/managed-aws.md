@@ -1,6 +1,6 @@
 # Optional managed DynamoDB cross-check
 
-Status: prepared, not executed. This changes only the backing database to Amazon DynamoDB in us-east-1. API and simulated provider still run in separate loopback JVMs. It is not a multi-host or real payments test. We select six contrasts (18 cases at three repetitions):
+Status: 18/18 cases verified in the [recorded managed run](evidence/aws-2026-12-28/README.md); all four temporary tables were deleted. This changes only the backing database to Amazon DynamoDB in us-east-1. API and simulated provider still run in separate loopback JVMs. It is not a multi-host or real payments test. We select six contrasts (18 cases at three repetitions):
 
 | Scenario | Compared strategies |
 | --- | --- |

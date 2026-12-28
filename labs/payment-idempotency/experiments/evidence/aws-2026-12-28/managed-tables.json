@@ -1,0 +1,11 @@
+{
+  "region": "us-east-1",
+  "prefix": "PaymentIdemLab-fd281523c6394cb396eb1d48e689e8bb",
+  "account_verified": true,
+  "tables": {
+    "PaymentIdemLab-fd281523c6394cb396eb1d48e689e8bb-Charges": "deleted",
+    "PaymentIdemLab-fd281523c6394cb396eb1d48e689e8bb-Intents": "deleted",
+    "PaymentIdemLab-fd281523c6394cb396eb1d48e689e8bb-ExternalIntents": "deleted",
+    "PaymentIdemLab-fd281523c6394cb396eb1d48e689e8bb-ProviderCharges": "deleted"
+  }
+}
